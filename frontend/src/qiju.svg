@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="栖居">
+ <defs>
+  <linearGradient id="e" x1="0" y1="1" x2=".85" y2=".15">
+   <stop stop-color="#234ee6"/><stop offset="1" stop-color="#439aff"/>
+  </linearGradient>
+  <linearGradient id="n" x1="0" y1="0" x2="1" y2="1">
+   <stop stop-color="#2455df"/><stop offset="1" stop-color="#142ea4"/>
+  </linearGradient>
+ </defs>
+ <path fill="url(#e)" d="M3 30Q3 26 7 23L27 7Q32 3 37 7L59 25Q63 28 60 32L58 34Q56 37 52 34L32 18 15 32V55L6 49Q3 47 3 43Z"/>
+ <path fill="url(#n)" d="M15 32 32 18 23 34V51Q23 56 19 57Q17 57 15 55Z"/>
+ <circle cx="36.5" cy="34" r="6.5" fill="#ffb642"/>
+ <path fill="url(#e)" d="M28 54Q29 44 40 44Q53 44 59 37Q59 57 40 57H31Q28 57 28 54Z"/>
+</svg>

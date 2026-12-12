@@ -1,0 +1,35 @@
+import {B,ObjectModel} from './Models'
+export function Product({kind,state={}}:{kind:string,state?:Record<string,string|number|boolean>}){
+if(kind==='counter')return <>
+ <B p={[0,.405,0]} s={[2.36,.81,.59]} c="#aa8059"/>
+ <B p={[0,.85,0]} s={[2.4,.07,.63]} c="#f9f6ee" r={.028}/>
+ {[-.89,-.3,.3,.89].map(x=><B key={x} p={[x,.46,.3]} s={[.574,.68,.03]} c="#debb94"/>)}
+ <B p={[-.63,.902,0]} s={[.71,.035,.47]} c="#303442" r={.012}/>
+ {[-.8,-.465].map(x=><mesh key={x} position={[x,.923,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.121,.131,32]}/><meshStandardMaterial color="#888c92"/></mesh>)}
+ <B p={[.69,.902,0]} s={[.66,.05,.44]} c="#bec2c5" r={.024}/><B p={[.69,.933,0]} s={[.58,.02,.35]} c="#858e93"/>
+ <B p={[.69,1,-.23]} s={[.05,.24,.05]} c="#8d999c"/><B p={[.69,1.12,-.13]} s={[.05,.05,.24]} c="#a9afb4"/></>
+ if(kind==='tub')return <>
+ <B p={[0,.29,0]} s={[1.7,.58,.8]} c="#f3f5f6" r={.18}/>
+ <B p={[0,.54,0]} s={[1.51,.14,.65]} c="#c1d3d6" r={.069}/>
+ <B p={[0,.56,0]} s={[1.4,.12,.57]} c="#e1f4f3" r={.058}/>
+ <B p={[.64,.665,0]} s={[.28,.07,.068]} c="#9aabad" r={.026}/></>
+ if(kind==='vanity')return <>
+ <B p={[0,.46,0]} s={[.95,.79,.52]} c="#b68a63"/>
+ <B p={[0,.88,0]} s={[.98,.08,.54]} c="#faf9f8" r={.035}/>
+ <B p={[0,.926,0]} s={[.68,.07,.36]} c="#cfdadb" r={.033}/>
+ <B p={[0,1.02,-.15]} s={[.063,.08,.21]} c="#929da5"/></>
+
+ if(kind==='bed')return <>
+ <B p={[0,.24,0]} s={[1.8,.44,2]} r={.055} c="#85654d"/>
+ <B p={[0,.55,-.94]} s={[1.8,1.05,.12]} r={.05} c="#b3987b"/>
+ <B p={[0,.49,0]} s={[1.76,.23,1.89]} r={.08} c="#fffcf1"/>
+ {[-.428,.428].map(x=><B key={x} p={[x,.69,-.61]} s={[.78,.2,.48]} r={.094} a={[-.14,0,0]} c="#fcf8ee"/>)}
+ <B p={[0,.603,.346]} s={[1.79,.15,1.28]} r={.07} c="#9ab0c0"/>
+ <B p={[0,.69,-.178]} s={[1.8,.12,.25]} r={.052} c="#eff1e9"/>
+ <B p={[0,.69,.66]} s={[1.8,.06,.31]} c="#536e84" r={.023}/></>
+ if(kind==='tv')return <><B p={[0,.26,0]} s={[.5,.42,2]} c="#ae7851" r={.025}/><B p={[0,1,0]} s={[.08,1,1.68]} c="#26333d"/><B p={[.045,1,0]} s={[.01,.91,1.59]} c="#445362"/></>
+ if(kind==='curtain')return <>{[-1,1].map(m=>{const span=.9*(1-Number(state.opening??52)*.009);return <group key={m}>{Array.from({length:8},(_,i)=><B key={i} p={[m*(.9-span*(i+.5)/8),1.28,i%2*.034]} s={[span/8+.008,2.55,.09]} c={i%2?'#cbb9ab':'#ad998c'}/>)}</group>})}<B p={[0,2.58,0]} s={[1.8,.05,.05]} c="#715a4c"/></>
+ if(kind==='sensor')return <><B p={[0,.6,0]} s={[.36,.36,.14]} r={.055} c="#eee"/><B p={[0,.62,.078]} s={[.24,.12,.02]} c="#587570"/></>
+ if(kind==='seat')return <group scale={[.6,.78,.57]}><Product kind="chair"/></group>
+ return <ObjectModel id={kind==='lamp'?'light':kind} dev={{light:{on:!!state.power,value:Number(state.brightness??80)},ac:{on:!!state.power}}}/>
+}

@@ -91,6 +91,46 @@
       "color": "#5386a6",
       "deviceType": "sensor",
       "icon": "sensor"
+    },
+    {
+      "id": "counter",
+      "name": "整体橱柜",
+      "width": 2.4,
+      "height": 0.63,
+      "icon": "counter",
+      "color": "#7696ac"
+    },
+    {
+      "id": "tub",
+      "name": "浴缸",
+      "width": 1.7,
+      "height": 0.8,
+      "icon": "tub",
+      "color": "#7696ac"
+    },
+    {
+      "id": "vanity",
+      "name": "洗手台",
+      "width": 0.98,
+      "height": 0.54,
+      "icon": "vanity",
+      "color": "#7696ac"
+    },
+    {
+      "id": "door",
+      "name": "单开门",
+      "width": 0.9,
+      "height": 0.14,
+      "icon": "door",
+      "color": "#7696ac"
+    },
+    {
+      "id": "window",
+      "name": "窗户",
+      "width": 1.4,
+      "height": 0.14,
+      "icon": "window",
+      "color": "#7696ac"
     }
   ],
   "capabilities": {

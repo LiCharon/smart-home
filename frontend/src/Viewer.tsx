@@ -2,7 +2,9 @@ import {useLayoutEffect,useState,useRef,type RefObject} from 'react'
 import {Canvas,useThree,useFrame} from '@react-three/fiber'
 import {OrbitControls} from '@react-three/drei'
 import {Vector3} from 'three'
-import {B,ObjectModel} from './Models'
+import {sizes} from './pics'
+import {Product} from './Product'
+import {B} from './Models'
 import {summary,useHome,type Plan,type Template} from './model'
 type Props={plan:Plan;types:Template[];select:(id:string)=>void;selected:string}
 function Room({plan,types,select,night,overlay}:{night:boolean;overlay:RefObject<HTMLDivElement|null>}&Props){
@@ -14,10 +16,10 @@ function Room({plan,types,select,night,overlay}:{night:boolean;overlay:RefObject
   for(const btn of overlay.current?.querySelectorAll('button')||[]){
    const o=plan.furniture.find(v=>v.id===btn.dataset.item)
    if(!o)continue
-   const v=new Vector3(o.x,o.typeId==='sensor'?1.15:o.typeId==='curtain'?2.86:3.1,o.y).project(camera)
+   const v=new Vector3(o.x,types.find(t=>t.id===o.typeId)?.icon==='sensor'?.92:o.typeId==='curtain'?2.55:o.typeId==='ac'?2.3:2.75,o.y).project(camera)
    const x=(1+v.x)*size.width/2
    let y=(1-v.y)*size.height/2
-   while(occupied.some(([a,b])=>Math.abs(a-x)<100&&Math.abs(b-y)<34))y-=35
+   while(occupied.some(([a,b])=>Math.abs(a-x)<16&&Math.abs(b-y)<16))y-=16
    occupied.push([x,y])
    btn.style.left=x+'px';btn.style.top=y+'px'
   }
@@ -35,15 +37,9 @@ function Room({plan,types,select,night,overlay}:{night:boolean;overlay:RefObject
  })}
  {plan.furniture.map(o=>{
   const d=devices.find(v=>v.id===o.deviceId),t=types.find(q=>q.id===o.typeId)
-  const icon=t?.icon||o.typeId,kind=icon==='lamp'?'light':icon==='seat'?'chair':icon
-  const dims:Record<string,number[]>={sofa:[2.68,1.04],light:[.4,.4],ac:[1.34,.35],table:[1.42,.76],plant:[.65,.65],chair:[.9,.94]}
-  const dim=dims[kind],state=d?.state
-  return <group key={o.id} position={[o.x,0,o.y]} rotation={[0,-o.rotation*Math.PI/180,0]} onClick={e=>{e.stopPropagation();if(e.delta<5)select(o.id)}}>
-   {dim?<group scale={[o.width/dim[0],1,o.height/dim[1]]}><ObjectModel id={kind} dev={{light:{on:!!state?.power,value:Number(state?.brightness??80)},ac:{on:!!state?.power}}}/></group>:
-   kind==='curtain'?[-1,1].map(m=>{const span=o.width*(1-Number(state?.opening??0)*.009)/2;return <B key={m} p={[m*(o.width-span)/2,1.28,0]} s={[span,2.55,o.height]} c={t?.color}/>}):
-   <><B p={[0,.32,0]} s={[o.width,.62,o.height]} c={t?.color} r={.045}/>
-   {kind==='bed'&&<B p={[0,.69,-o.height*.32]} s={[o.width*.85,.18,o.height*.23]} r={.08}/>}
-   {kind==='tv'&&<B p={[0,1.25,0]} s={[.11,1.1,o.height*.92]} c="#263f46"/>}</>}
+  const kind=t?.icon||o.typeId,dim=sizes[kind]
+  return <group key={o.id} position={[o.x,0,o.y]} rotation={[0,-o.rotation*Math.PI/180,0]} scale={[o.width/(dim?.[0]||1),1,o.height/(dim?.[1]||1)]} onClick={e=>{e.stopPropagation();if(e.delta<5)select(o.id)}}>
+   {dim?<Product kind={kind} state={d?.state}/>:<B p={[0,.25,0]} s={[1,.5,1]} c={t?.color}/>}
   </group>
  })}
  <OrbitControls makeDefault target={[w/2,.86,h/2]} maxPolarAngle={1.43} enableDamping={false} minZoom={6} maxZoom={340}/>

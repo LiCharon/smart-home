@@ -70,7 +70,9 @@ def check():
                 page.mouse.click(*pos)
             page.keyboard.press('Escape')
             assert page.locator('line').count()==4
+            assert '12.00 m²' in page.locator('header').inner_text()
             for title in ['沙发','吊灯','空调']:
+                hit('家具' if title=='沙发' else '设备')
                 page.get_by_title('拖放或点击添加'+title,exact=True).click()
             hit('保存布局')
             page.get_by_role('switch').first.wait_for()
@@ -115,6 +117,7 @@ def check():
             hit('平面图')
             hit('编辑布局')
             for i in range(33):
+                hit('家具')
                 page.get_by_title('拖放或点击添加餐椅',exact=True).click()
             assert page.locator('g[data-id]').count()==50
             hit('保存布局')
