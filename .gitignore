@@ -1,0 +1,27 @@
+# Existing course materials stay local. New public docs can use docs/public/.
+/docs/*
+!/docs/public/
+*.docx
+*.doc
+*.pptx
+
+# Local configuration and runtime data
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.db
+*.db-*
+*.log
+*.pem
+*.key
+
+# Build outputs and dependencies
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.idea/
+.vscode/
