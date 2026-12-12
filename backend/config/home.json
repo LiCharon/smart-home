@@ -1,0 +1,171 @@
+{
+  "furniture": [
+    {
+      "id": "sofa",
+      "name": "沙发",
+      "width": 2.68,
+      "height": 1.04,
+      "color": "#518c82",
+      "icon": "sofa"
+    },
+    {
+      "id": "table",
+      "name": "茶几",
+      "width": 1.42,
+      "height": 0.76,
+      "color": "#bc8455",
+      "icon": "table"
+    },
+    {
+      "id": "seat",
+      "name": "餐椅",
+      "width": 0.54,
+      "height": 0.54,
+      "color": "#d29259",
+      "icon": "seat"
+    },
+    {
+      "id": "chair",
+      "name": "单人椅",
+      "width": 0.9,
+      "height": 0.94,
+      "color": "#c87d4b",
+      "icon": "chair"
+    },
+    {
+      "id": "bed",
+      "name": "双人床",
+      "width": 1.8,
+      "height": 2,
+      "color": "#829bb5",
+      "icon": "bed"
+    },
+    {
+      "id": "tv",
+      "name": "电视柜",
+      "width": 0.5,
+      "height": 2,
+      "color": "#84684f",
+      "icon": "tv"
+    },
+    {
+      "id": "plant",
+      "name": "绿植",
+      "width": 0.65,
+      "height": 0.65,
+      "color": "#659264",
+      "icon": "plant"
+    },
+    {
+      "id": "lamp",
+      "name": "吊灯",
+      "width": 0.4,
+      "height": 0.4,
+      "color": "#e3a334",
+      "deviceType": "lamp",
+      "icon": "lamp"
+    },
+    {
+      "id": "ac",
+      "name": "空调",
+      "width": 1.34,
+      "height": 0.35,
+      "color": "#7097aa",
+      "deviceType": "ac",
+      "icon": "ac"
+    },
+    {
+      "id": "curtain",
+      "name": "窗帘",
+      "width": 1.8,
+      "height": 0.16,
+      "color": "#a3877b",
+      "deviceType": "curtain",
+      "icon": "curtain"
+    },
+    {
+      "id": "sensor",
+      "name": "温湿度计",
+      "width": 0.36,
+      "height": 0.36,
+      "color": "#5386a6",
+      "deviceType": "sensor",
+      "icon": "sensor"
+    }
+  ],
+  "capabilities": {
+    "lamp": {
+      "power": false,
+      "brightness": [
+        1,
+        100,
+        80
+      ],
+      "colorTemp": [
+        2700,
+        6500,
+        3600
+      ]
+    },
+    "ac": {
+      "power": false,
+      "temperature": [
+        16,
+        30,
+        25
+      ],
+      "mode": [
+        "制冷",
+        "制热",
+        "送风"
+      ],
+      "fan": [
+        "自动",
+        "低",
+        "中",
+        "高"
+      ]
+    },
+    "curtain": {
+      "opening": [
+        0,
+        100,
+        60
+      ]
+    },
+    "sensor": {
+      "indoor": null,
+      "humidity": null
+    }
+  },
+  "scenes": {
+    "home": {
+      "name": "回家",
+      "room": "客厅",
+      "brightness": 80,
+      "opening": 100,
+      "delayMs": 200,
+      "continueOnError": true
+    },
+    "away": {
+      "name": "离家",
+      "opening": 0,
+      "delayMs": 700,
+      "continueOnError": true
+    },
+    "sleep": {
+      "name": "睡眠",
+      "room": "主卧",
+      "brightness": 15,
+      "opening": 0,
+      "delayMs": 400,
+      "continueOnError": true
+    }
+  },
+  "automation": {
+    "dark": 120,
+    "bright": 400,
+    "holdSeconds": 120,
+    "maxAge": 60
+  }
+}
