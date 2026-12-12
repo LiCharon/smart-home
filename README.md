@@ -1,7 +1,38 @@
 # 智能家居系统
 
-本项目计划通过浏览器绘制户型、布置家具并控制模拟设备。
-目前处于工程准备阶段，尚无可运行版本。
+栖居是一个单家庭课程演示系统。用二维画布编辑户型，切换到三维查看同一套家具与模拟设备。支持设备历史、场景执行和根据环境读数自动调节。
+
+## 在 Windows 启动
+
+1. 准备 Python、Node.js 和 npm。开发机使用 Python 3.14、Node.js 24 和 Edge。首次安装需要联网。
+2. 在项目根目录双击 `start.bat`。脚本在项目内创建 Python 虚拟环境，安装依赖，构建前端并启动服务。保持窗口打开。
+3. 访问 [本机工作台](http://127.0.0.1:8765/)，输入窗口中 Local session password 后面的口令。默认每次启动会重新生成口令，已有登录会话最长保留 12 小时。
+4. 初次进入时直接画墙，或点击“载入演示家庭”。演示数据只允许装入从未保存过的库。用 Ctrl+C 停止服务。
+
+需要另一个空白环境时，在新的 PowerShell 窗口中执行以下命令，选一个未使用的数据库文件名。不同实例请使用独立浏览器配置或 InPrivate 窗口，避免登录 Cookie 相互覆盖。
+
+```powershell
+$env:HOME_DB = 'runtime/blank.sqlite'
+$env:HOME_PORT = '8766'
+.\start.bat
+```
+
+默认文件为 `runtime/home.sqlite`。启动脚本默认启用演示数据和故障模拟，可设 `HOME_DEMO=0` 隐藏。仅限本机教学使用，勿直接开放公网。
+
+## 复现和检查
+
+先运行一次启动脚本。前两组测试使用项目依赖，浏览器测试另需在执行 python 的环境中提供 Playwright 和本机 Edge。测试会使用临时数据库。
+
+```powershell
+backend/.venv/Scripts/python -m pytest -q backend/tests
+npm --prefix frontend test
+npm --prefix frontend run build
+python tests/browser.py
+```
+
+前端开发可在服务运行时执行 `npm --prefix frontend run dev`，访问 5186 端口。生产构建由后端直接提供。还有 `sh start.sh` 和 `docker compose up --build` 两个备用入口，实测范围见测试报告。
+
+[使用与演示](docs/public/用户手册.md) · [测试报告](docs/public/测试报告.md)
 
 ## 首次演示目标
 
