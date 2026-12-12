@@ -1,0 +1,14 @@
+*
+!frontend
+!frontend/**
+frontend/node_modules
+frontend/dist
+!backend
+!backend/app/**
+!backend/config/**
+!backend/requirements.txt
+!sql/**
+!launch.py
+**/__pycache__
+**/.env*
+**/*.log
