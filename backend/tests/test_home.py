@@ -1,0 +1,157 @@
+import time
+import pytest
+from fastapi.testclient import TestClient
+from backend.app import main
+from backend.app.policy.scenes import climate
+
+
+@pytest.fixture
+def client(tmp_path,monkeypatch):
+    monkeypatch.setenv('HOME_DB',str(tmp_path/'test.sqlite'))
+    monkeypatch.setattr(main,'DEMO',True)
+    with TestClient(main.app) as c:
+        assert c.get('/api/devices').status_code==401
+        assert c.post('/api/session',json={'password':'wrong'}).status_code==401
+        assert c.post('/api/session',json={'password':main.PASSWORD}).is_success
+        yield c
+
+
+def test_empty(client):
+    body={'baseVersion':0,'walls':[],'furniture':[]}
+    assert client.put('/api/floor-plan',json=body).json()['version']==1
+    assert client.put('/api/floor-plan',json=body).status_code==409
+    body.update(baseVersion=1,walls=[{'start':[0,0],'end':[0,0]}])
+    assert client.put('/api/floor-plan',json=body).status_code==422
+    assert client.get('/api/floor-plan').json()['version']==1
+
+
+def test_layout(client):
+    p=client.post('/api/demo').json()
+    p['baseVersion']=p.pop('version')
+    f=p['furniture'][0]
+    f.update(x=3,y=2.5,rotation=90)
+    assert client.put('/api/floor-plan',json=p).is_success
+    p.update(baseVersion=2)
+    f['deviceId']='bad'
+    assert client.put('/api/floor-plan',json=p).status_code==422
+    r=client.get('/api/furniture?category=lamp&roomId=living-room&q=客厅').json()[0]
+    assert (r['deviceId'],r['x'],r['y'],r['rotation'])==('lamp-01',3,2.5,90)
+    assert client.post('/api/furniture/import',json={'formatVersion':1,'baseVersion':2,'furniture':[r,r]}).status_code==422
+
+
+@pytest.mark.parametrize('mode,status',[('normal','success'),('reject','failed'),('offline','failed'),('timeout','timeout')])
+def test_command(client,mode,status):
+    client.post('/api/demo')
+    client.post('/api/devices/lamp-01/simulation?mode='+mode)
+    path='/api/devices/lamp-01/commands'
+    data={'requestId':'trial','capability':'power','value':True}
+    assert client.post(path,json=data|{'value':5}).status_code==422
+    assert client.post(path,json=data).status_code==202
+    assert client.post(path,json=data).status_code==202
+    assert client.post(path,json=data|{'value':False}).status_code==409
+    time.sleep(2.15 if mode=='timeout' else .28)
+    assert client.get('/api/commands/trial').json()['status']==status
+    rows=client.get('/api/devices/lamp-01/state-logs').json()
+    assert len(rows)==int(mode=='normal')
+
+
+def test_scene(client):
+    client.post('/api/demo')
+    response=client.post('/api/scenes/home/runs',json={'requestId':'test'})
+    assert response.status_code==202
+    for _ in range(45):
+        r=client.get('/api/scene-runs/test').json()
+        if r['status']!='pending':
+            break
+        time.sleep(.1)
+    assert r['status']=='partial'
+    assert {'success','skipped'}=={a['status'] for a in r['actions']}
+
+
+def test_climate():
+    env=dict(time=time.time(),season='夏季',indoor=32,outdoor=35,humidity=75,online=True)
+    assert climate(env,{})[0][-1]==('temperature',26)
+    assert climate(env|{'indoor':30,'humidity':55},{})[0][-1]==('temperature',27)
+    assert climate(env|{'season':'冬季','indoor':20,'outdoor':20},{})[0]==[]
+    assert climate(env|{'time':0},{})[0]==[]
+
+
+def test_import_round_trip(client):
+    plan = client.post('/api/demo').json()
+    batch = client.get('/api/furniture/export').json()
+    empty = dict(baseVersion=plan['version'], walls=plan['walls'], furniture=[])
+    version = client.put('/api/floor-plan', json=empty).json()['version']
+    restored = client.post('/api/furniture/import', json=batch | {'baseVersion': version}).json()
+    assert restored['furniture'] == plan['furniture']
+    assert restored['walls'] == plan['walls']
+
+
+def test_socket_session(client):
+    with client.websocket_connect('/ws/state') as ws:
+        snapshot = ws.receive_json()
+        assert snapshot['type'] == 'snapshot'
+        client.post('/api/demo')
+        event = ws.receive_json()
+        assert event['type'] == 'layout.updated'
+        assert event['eventId'] > snapshot['eventId']
+    client.delete('/api/session')
+    assert client.get('/api/floor-plan').status_code == 401
+
+
+def test_manual_priority_and_resampling(client):
+    lamp = dict(id='fixture', typeId='lamp', roomId='living-room', x=2, y=2)
+    saved = client.put('/api/floor-plan', json=dict(baseVersion=0, walls=[], furniture=[lamp])).json()
+    path = '/api/devices/' + saved['furniture'][0]['deviceId']
+    sample = dict(season='夏季', indoor=32, outdoor=35, humidity=75, lux=80, online=True)
+    assert client.post('/api/env/latest', json=sample | {'humidity': 110}).status_code == 422
+    client.post('/api/env/latest', json=sample)
+    client.put('/api/automation?enabled=true')
+
+    def wait_for_power(expected):
+        for _ in range(60):
+            data = client.get('/api/devices').json()
+            if data['devices'][0]['state']['power'] is expected:
+                return
+            time.sleep(.05)
+        pytest.fail(str(data))
+
+    wait_for_power(True)
+    command = dict(requestId='manual', capability='power', value=False)
+    assert client.post(path+'/commands', json=command).status_code == 202
+    wait_for_power(False)
+    client.post('/api/env/latest', json=sample)
+    for _ in range(30):
+        run = client.get('/api/scene-runs').json()[0]
+        if run['status'] == 'skipped':
+            break
+        time.sleep(.05)
+    assert run['status'] == 'skipped'
+    assert '手动接管' in client.get('/api/scene-runs/'+run['id']).json()['actions'][0]['reason']
+    client.post(path+'/simulation?mode=release')
+    client.post('/api/env/latest', json=sample)
+    wait_for_power(True)
+    client.post('/api/env/latest', json=sample | {'lux': 600})
+    wait_for_power(False)
+
+
+def test_add_template_by_configuration(tmp_path, monkeypatch):
+    import json
+    import shutil
+    from backend.app.data import db as storage
+
+    shutil.copytree(storage.ROOT / 'sql', tmp_path / 'sql')
+    cfg = storage.config()
+    light = next(t for t in cfg['furniture'] if t['id'] == 'lamp')
+    cfg['furniture'].append(light | dict(id='desk-lamp', name='台灯'))
+    folder = tmp_path / 'backend/config'
+    folder.mkdir(parents=True)
+    (folder / 'home.json').write_text(json.dumps(cfg), encoding='utf8')
+    monkeypatch.setattr(storage, 'ROOT', tmp_path)
+    monkeypatch.setenv('HOME_DB', str(tmp_path / 'demo.sqlite'))
+    with TestClient(main.app) as c:
+        c.post('/api/session', json={'password': main.PASSWORD})
+        assert c.get('/api/furniture-types').json()['furniture'][-1]['name'] == '台灯'
+        item = dict(id='fixture', typeId='desk-lamp', roomId='living-room', x=1, y=2)
+        plan = c.put('/api/floor-plan', json=dict(baseVersion=0, walls=[], furniture=[item])).json()
+        assert plan['furniture'][0]['deviceId'].startswith('lamp-')
+        assert c.get('/api/devices').json()['devices'][0]['state']['brightness'] == 80
