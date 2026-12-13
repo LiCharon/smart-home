@@ -1,5 +1,9 @@
 # 智能家居系统
 
+**第 13 周组员试用**　[试用清单与演示步骤](docs/public/week13.md) · [下载本周 ZIP](https://github.com/LiCharon/smart-home/archive/refs/heads/feature/week13-demo.zip)
+
+请使用 `feature/week13-demo` 分支。解压后双击 `start.bat`。首次演示从空白画布开始，依次建图、布放、控制和查询状态。需要浏览完整户型时，按清单另开一套演示库。
+
 栖居是一个单家庭课程演示系统。用二维画布编辑户型，切换到三维查看同一套家具与模拟设备。支持设备历史、场景执行和根据环境读数自动调节。
 
 ## 在 Windows 启动
