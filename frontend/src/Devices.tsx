@@ -1,5 +1,5 @@
 import {useState,useEffect} from 'react'
-import {api,date,id,label,report,summary,useHome,valueText,type Config,type Device,type Value,type Env,type Command} from './model'
+import {api,date,id,label,report,summary,useHome,valueText,type Config,type Device,type Value,type Command} from './model'
 
 import {thumbs} from './pics'
 import './device.css'
@@ -142,29 +142,4 @@ export function DevicePanel({d,cfg,demo,room}:{d:Device,cfg:Config,demo:boolean,
  <label className="simulation">模拟回报<select disabled={busy} value={d.fault} onChange={e=>simulate(e.target.value)}>{Object.entries({normal:'正常',offline:'离线',reject:'拒绝',timeout:'超时'}).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
  <Takeover key={d.hold} until={d.hold} release={()=>simulate('release')}/></>}
  <History d={d}/></>
-}
-type Run={id:string,scene:string,status:string,explanation:string,actions:{action:string,status:string,reason:string}[]}
-export const startScene=(key:string)=>api<{runId:string}>('scenes/'+key+'/runs','POST',{requestId:id()})
-export function Scenes({cfg,initialRun=''}:{cfg:Config,initialRun?:string}){
- const {eventId,environment,rule}=useHome(s=>s.snap)
- const [runs,set]=useState<Run[]>([]),[rid,choose]=useState(initialRun),[run,detail]=useState<Run>()
- const [env,edit]=useState<Env>(()=>environment.time?environment:{indoor:32,outdoor:35,humidity:75,season:'夏季',lux:80,online:true})
- useEffect(()=>{let alive=true;api<Run[]>('scene-runs').then(async r=>{
-  if(!alive)return
-  set(r);const key=rid||r[0]?.id
-  if(key){const data=await api<Run>('scene-runs/'+key);if(alive)detail(data)}
- }).catch(report);return()=>{alive=false}},[rid,eventId])
- function sample(){
-  const {season,indoor,outdoor,lux,humidity,online}=env
-  api('env/latest','POST',{season,indoor,outdoor,lux,humidity,online}).catch(report);choose('')
- }
- return <div className="scenePage"><section><h2>一键场景</h2><p>先提交环境读数，再选择场景。手动接管期间自动动作会跳过该设备。</p><div className="row">
- {Object.entries(cfg.scenes).map(([k,v])=><button key={k} className="primary" onClick={()=>startScene(k).then(r=>choose(r.runId)).catch(report)}>{v.name}</button>)}</div>
- <h3>执行记录</h3>{runs.length?<select value={rid||runs[0].id} onChange={e=>choose(e.target.value)}>{runs.map((r,i)=><option key={r.id} value={r.id}>{i+1} · {label[r.scene]} · {label[r.status]}</option>)}</select>:<p>暂无记录</p>}
- {run&&<><p className="message">{run.explanation}</p>{run.actions.map((a,i)=><div className="result" key={i}><b>{a.action}</b><span>{label[a.status]} · {a.reason}</span></div>)}</>}</section>
- <section><h2>模拟环境</h2><small>{environment.time?'最近采样 '+date(environment.time):'还没有采样'}</small>
- <label>季节<select value={env.season} onChange={e=>edit({...env,season:e.target.value})}>{['春季','夏季','秋季','冬季'].map(v=><option key={v}>{v}</option>)}</select></label>
- {(['indoor','outdoor','humidity','lux'] as const).map((k,i)=><label key={k}>{['室内 °C','室外 °C','湿度 %','光照 lx'][i]}<input type="number" value={env[k]} onChange={e=>edit({...env,[k]:Number(e.target.value)})}/></label>)}
- <label>读数有效<input type="checkbox" checked={env.online} onChange={e=>edit({...env,online:e.target.checked})}/></label><button className="primary" onClick={sample}>提交环境读数</button>
- <h3>环境自适应</h3><label>采样时自动调节灯光与空调<input type="checkbox" checked={!!rule.enabled} onChange={e=>{choose('');api('automation?enabled='+e.target.checked,'PUT').catch(report)}}/></label><p>{rule.reason}</p></section></div>
 }

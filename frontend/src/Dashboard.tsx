@@ -2,7 +2,8 @@ import {lazy,Suspense,useEffect,useMemo,useState} from 'react'
 import {AirVent,Box,ChevronRight,DoorOpen,Droplets,House,Lightbulb,Maximize2,Moon,PanelsTopLeft,PencilRuler,Power,Sun,Thermometer} from 'lucide-react'
 import {date,label,report,summary,useHome,type Config,type Device,type Plan,type Room} from './model'
 import {regions} from './geometry'
-import {startScene,useCommand} from './Devices'
+import {useCommand} from './Devices'
+import {startScene} from './Scenes'
 import './dashboard.css'
 
 const Viewer=lazy(()=>import('./Viewer'))

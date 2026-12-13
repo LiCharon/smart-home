@@ -1,0 +1,174 @@
+import {useEffect,useState} from 'react'
+import {Check,ChevronRight,Clock,CloudSun,Droplets,History,Lightbulb,Play,Sun,Thermometer,Zap} from 'lucide-react'
+import {api,date,id,label,report,useHome,type Config,type Env} from './model'
+import './scenes.css'
+
+type RecordHead={id:string,scene:string,status:string,explanation:string,time:number}
+type Action={device:string,action:string,status:string,reason:string}
+type Run=RecordHead & {actions:Action[]}
+export const startScene=(key:string)=>api<{runId:string}>('scenes/'+key+'/runs','POST',{requestId:id()})
+
+// Keep the stored description available for older records or custom capabilities.
+function actionText(raw:string){
+ const parts=/^(.*) · (\w+) = (.*)$/.exec(raw)
+ if(!parts)return raw
+ const [,name,cap,value]=parts
+ switch(cap){
+  case 'power':return name+' · '+(value==='True'?'打开':'关闭')
+  case 'brightness':return name+' · 亮度 '+value+'%'
+  case 'opening':return name+' · 开度 '+value+'%'
+  case 'temperature':return name+' · 设为 '+value+' °C'
+  case 'mode':return name+' · '+value
+  case 'skip':return name+' · 温控'
+  default:return raw
+ }
+}
+
+function Landscape({kind}:{kind:string}){
+ return <svg aria-hidden="true" viewBox="0 0 130 110" className="landscape">
+ {kind==='sleep'?<>
+ <path fill="#fffde7" d="M72 18A21 21 0 1 0 99 44A24 24 0 0 1 72 18"/>
+ <path fill="white" d="m47 32 2 5 5 2-5 2-2 5-2-5-5-2 5-2zM113 14l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+ <path fill="#b9b3f4" d="M0 110Q35 50 83 70T130 48V110Z"/>
+ <path fill="#9289dd" d="M17 110Q59 92 77 76T130 67V110Z"/>
+ <path fill="#726abd" d="M39 110Q90 87 130 90V110Z"/>
+ </>:kind==='away'?<>
+ <circle cx="99" cy="27" r="16" fill="#ffefbb"/>
+ <path stroke="#5f9ac4" strokeWidth="2" fill="none" d="M44 32q5-3 9 2 2-6 9-6M63 20q4-2 7 1 2-5 7-4"/>
+ <path fill="#a6cff4" d="M17 110V73H31V54H48V85H58V44H74V65H97V52H130V110Z"/>
+ <path fill="#75b1e5" d="M37 110V86H67V62H84V78H95V41H114V69H130V110Z"/>
+ <path fill="none" stroke="#e3f5ff" strokeWidth="4" strokeDasharray="4 5" d="M101 48v48m7-48v48M74 69v28"/>
+ <path fill="#508dce" d="M8 110q50-21 122-14v14Z"/>
+ </>:<>
+ <circle cx="92" cy="26" r="17" fill="#fff5cd"/>
+ <path fill="#ffcc8a" d="M0 110Q51 48 84 64T130 48V110Z"/>
+ <path fill="#eea265" d="M0 110Q74 94 130 70V110Z"/>
+ <path fill="#fff6dc" d="M45 99V65L67 44 89 65V99Z"/>
+ <path fill="#e5874f" d="M89 99V65H116V99Z"/>
+ <path fill="#bf6347" d="M65 44H96L121 68H89Z"/>
+ <path fill="none" stroke="#da6c40" strokeWidth="5" strokeLinecap="round" d="M41 68 66 44 90 68"/>
+ <path fill="#a85943" d="M60 99V78H73V99Z"/><path fill="#fff4b3" d="M96 77H107V87H96Z"/>
+ <path fill="#cc7343" d="M16 110Q73 91 130 99V110Z"/>
+ </>}
+ </svg>
+}
+
+function Execution({run}:{run:Run}){
+ const done=run.actions.filter(a=>a.status!=='pending').length
+ const successes=run.actions.filter(a=>a.status==='success').length
+ return <>
+ <div className="progressLine" aria-live="polite"><strong className={run.status}>{label[run.status]}</strong>
+ <progress aria-label="已处理动作" value={done} max={run.actions.length||1}/><b>已处理 {done} / {run.actions.length}</b><small>成功 {successes} 项</small></div>
+ <div className="basis"><Lightbulb/><div><b>策略判断</b>　{run.explanation}</div></div>
+ <div className="steps" key={run.id}>{run.actions.map((a,i)=>
+ <div key={i} className={'result '+a.status}>
+ <i>{a.status==='success'?<Check/>:i+1}</i><b title={a.action}>{actionText(a.action)}</b>
+ <span>{a.status==='pending'?(done===i?'执行中':'等待执行'):label[a.status]+(a.reason?' · '+a.reason:'')}</span>
+ </div>)}</div>
+ </>
+}
+
+const examples:Record<string,Env>={
+ '夏日傍晚':{indoor:32,outdoor:35,humidity:75,season:'夏季',lux:80,online:true},
+ '冬日清晨':{indoor:14,outdoor:5,humidity:45,season:'冬季',lux:250,online:true},
+ '春日午后':{indoor:23,outdoor:24,humidity:55,season:'春季',lux:600,online:true}
+}
+const fields=[
+ ['indoor','室内','°C',-30,60,Thermometer],['outdoor','室外','°C',-60,70,CloudSun],
+ ['humidity','湿度','%',0,100,Droplets],['lux','光照','lx',0,200000,Sun]
+] as const
+
+type Draft=Pick<Env,'season'|'online'> & Record<typeof fields[number][0],string|number>
+function Environment({cfg,waiting,latest,lastAuto}:{cfg:Config,waiting:boolean,latest:()=>void,lastAuto?:RecordHead}){
+ const {environment,rule,devices,eventId}=useHome(s=>s.snap)
+ const [draft,edit]=useState<Draft>(),[posting,lock]=useState(false)
+ const [now,tick]=useState(()=>Date.now()/1000)
+ useEffect(()=>{
+  const timer=setInterval(()=>tick(Date.now()/1000),1000)
+  return()=>clearInterval(timer)
+ },[])
+ const env=draft||(environment.time?environment:examples['夏日傍晚'])
+ const {maxAge,dark,bright}=cfg.automation
+ const held=devices.filter(d=>d.furnitureId&&d.hold>now)
+ const state=!environment.time?'还没有采样':!environment.online?'读数无效':now-environment.time>maxAge?'读数过期':'有效'
+ const disabled=waiting||posting||eventId<0
+ const band=state!=='有效'?-1:environment.lux<dark?0:environment.lux>bright?2:1
+ const reason=lastAuto&&lastAuto.time>=(environment.time||0)&&lastAuto.status!=='pending'?
+  '最近自动调节 · '+date(lastAuto.time)+' · '+label[lastAuto.status]:rule.reason
+ async function submit(form:HTMLFormElement){
+  const {season,online}=env
+  const values=new FormData(form)
+  lock(true)
+  try{
+   await api('env/latest','POST',{season,online,...Object.fromEntries(fields.map(([k])=>[k,Number(values.get(k))]))})
+   edit(undefined)
+   if(rule.enabled)latest()
+  }catch(e){report(e)}finally{lock(false)}
+ }
+ async function toggle(enabled:boolean){
+  lock(true)
+  try{await api('automation?enabled='+enabled,'PUT');if(enabled)latest()}
+  catch(e){report(e)}finally{lock(false)}
+ }
+ return <div className="environment">
+ <section><div className="row"><h2>模拟环境</h2><small className={state==='有效'?'success':''}>{environment.time?'最近采样 '+date(environment.time)+' · ':''}{state}</small></div>
+ <form onSubmit={e=>{e.preventDefault();submit(e.currentTarget)}}>
+ <fieldset disabled={posting}>
+ <div className="examples">{Object.entries(examples).map(([name,v])=><button type="button" key={name} onClick={()=>edit({...v})}>{name}</button>)}</div>
+ <div className="row"><label>季节<select value={env.season} onChange={e=>edit({...env,season:e.target.value})}>{['春季','夏季','秋季','冬季'].map(v=><option key={v}>{v}</option>)}</select></label>
+ <label>读数有效<input type="checkbox" checked={env.online} onChange={e=>edit({...env,online:e.target.checked})}/></label></div>
+ <div className="samples">{fields.map(([k,name,unit,min,max,Icon])=><label key={k}>
+ <span><Icon/>{name}</span><input required type="number" name={k} aria-label={name+' '+unit} min={min} max={max} step="any" value={env[k]}
+ onChange={e=>edit({...env,[k]:e.target.value})}/>{unit}</label>)}</div>
+ </fieldset>
+ {draft&&<div className="draftNotice">尚未提交，场景仍按上次采样执行<button type="button" disabled={posting} onClick={()=>edit(undefined)}>撤销</button></div>}
+ <button className="primary" disabled={disabled}>提交环境读数</button>
+ </form></section>
+ <section className="automation">
+ <label><Zap/>环境自适应<input type="checkbox" aria-label="采样时自动调节灯光与空调" disabled={disabled} checked={!!rule.enabled} onChange={e=>toggle(e.target.checked)}/></label>
+ <p>启用时及每次采样后调节全屋灯光与空调。读数有效期 {maxAge} 秒。</p>
+ <div className="luxBands">{['低于 '+dark+' lx',dark+'–'+bright+' lx','高于 '+bright+' lx'].map((text,i)=>
+ <span key={i} aria-current={band===i}>{text}<b>{['开灯','保持','关灯'][i]}</b></span>)}</div>
+ <p className="autoReason" role="status">{posting?'正在提交…':!rule.enabled?'自动调节已暂停':waiting?'场景执行中，详情见执行记录':reason}</p>
+ {held.map(d=><div className="held" key={d.id}>{d.name} · 手动接管中，剩余 {Math.ceil(d.hold-now)} 秒</div>)}
+ </section></div>
+}
+
+export function Scenes({cfg,initialRun=''}:{cfg:Config,initialRun?:string}){
+ const eventId=useHome(s=>s.snap.eventId)
+ const [runs,set]=useState<RecordHead[]>([]),[rid,choose]=useState(initialRun),[run,detail]=useState<Run>()
+ const [starting,lock]=useState(false),[ready,loaded]=useState(false)
+ const key=rid||runs[0]?.id
+ const waiting=starting||runs.some(r=>r.status==='pending')
+ useEffect(()=>{
+  let alive=true
+  api<RecordHead[]>('scene-runs').then(async r=>{
+   if(!alive)return
+   set(r);loaded(true)
+   const target=rid||r[0]?.id
+   if(target){const data=await api<Run>('scene-runs/'+target);if(alive)detail(data)}
+  }).catch(e=>{if(alive)report(e)})
+  return()=>{alive=false}
+ },[rid,eventId])
+ async function trigger(k:string){
+  lock(true)
+  try{choose((await startScene(k)).runId)}catch(e){report(e)}finally{lock(false)}
+ }
+ return <div className="scenePage">
+ <div className="sceneLeft">
+ <div className="row"><h1>一键场景</h1><small>{waiting?'场景执行中，请稍候':'手动接管中的设备会跳过自动动作'}</small></div>
+ <div className="launchers">{Object.entries(cfg.scenes).map(([k,v])=>
+ <button key={k} className={k} aria-label={v.name} disabled={waiting||!ready} onClick={()=>trigger(k)}>
+ <Landscape kind={k}/><b>{v.name}</b><small>{v.room||'全屋'} · 间隔 {v.delayMs||0} ms</small><i><Play/></i>
+ </button>)}</div>
+ <section className="records">
+ <div className="row"><h2><History/>执行记录</h2>
+ {runs.length>0&&<select aria-label="执行记录" value={key} onChange={e=>choose(e.target.value)}>
+ {runs.map(r=><option key={r.id} value={r.id}>{new Date(r.time*1000).toLocaleString()} · {label[r.scene]||r.scene} · {label[r.status]}</option>)}</select>}</div>
+ {!ready?<p>正在读取记录…</p>:!key?<div className="noRuns"><Clock/><b>暂无执行记录</b><p>提交环境读数，再选择上方场景查看每一步结果。</p></div>:
+ run?.id===key?<Execution run={run}/>:<p>正在读取动作…</p>}
+ {rid&&rid!==runs[0]?.id&&<button className="latestRun" onClick={()=>choose('')}>查看最新记录<ChevronRight/></button>}
+ </section></div>
+ <Environment cfg={cfg} waiting={waiting} latest={()=>choose('')} lastAuto={runs.find(r=>r.scene==='adaptive')}/>
+ </div>
+}
