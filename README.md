@@ -30,6 +30,7 @@ npm --prefix frontend run build
 python tests/browser.py
 python tests/studio.py
 python tests/dashboard.py
+python tests/controls.py
 ```
 
 前端开发可在服务运行时执行 `npm --prefix frontend run dev`，访问 5186 端口。生产构建由后端直接提供。还有 `sh start.sh` 和 `docker compose up --build` 两个备用入口，实测范围见测试报告。
