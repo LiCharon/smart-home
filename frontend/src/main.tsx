@@ -7,20 +7,24 @@ import {Board} from './Plan'
 import {DevicePanel,Scenes} from './Devices'
 import {api,channel,date,download,empty,id,report,summary,useHome,type Config,type Plan,type Room} from './model'
 import './style.css'
+import {Dashboard} from './Dashboard'
 
 const Viewer=lazy(()=>import('./Viewer'))
 const pages=['平面图','三维空间','物品清单','场景与环境']
+const home=pages.length
 function Home({demo,exit}:{demo:boolean,exit:()=>void}){
  const [cfg,configure]=useState<Config>(),[rooms,setRooms]=useState<Room[]>([]),[room,setRoom]=useState('living-room')
  const [plan,set]=useState<Plan>(empty),[base,commit]=useState<Plan>(empty),[past,undo]=useState<Plan[]>([]),[future,redo]=useState<Plan[]>([])
  const [page,go]=useState(0),[selected,pick]=useState(''),[edit,editing]=useState(false)
+ const [run,showRun]=useState('')
+ function scenes(key=''){showRun(key);go(3)}
  const [q,query]=useState(''),[type,filter]=useState(''),[area,filterRoom]=useState(''),[saving,lock]=useState(false)
  const snap=useHome(s=>s.snap),online=useHome(s=>s.online)
  const dirty=base!==plan
  const chosen=plan.furniture.find(o=>o.id===selected)
  const selectedDevice=snap.devices.find(d=>d.id===(chosen?.deviceId||selected))
  function load(p:Plan){
-  set(p);commit(p);undo([]);redo([]);go(0);editing(!p.version);pick(p.furniture.find(i=>i.deviceId)?.id||'')
+  set(p);commit(p);undo([]);redo([]);go(p.version?home:0);editing(!p.version);pick(p.furniture.find(i=>i.deviceId)?.id||'')
   api<Room[]>('rooms').then(setRooms).catch(report)
  }
  useEffect(()=>{
@@ -70,9 +74,10 @@ function Home({demo,exit}:{demo:boolean,exit:()=>void}){
   redo={future.length?()=>{set(future.at(-1)!);redo(future.slice(0,-1));undo([...past,plan]);pick('')}:undefined}
   demo={!plan.version&&!dirty&&demo?()=>api<Plan>('demo','POST').then(load).catch(report):undefined}/>
  return <><header><div className="brand"><img width="36" src={mark} alt=""/>栖居</div>
- <nav>{pages.map((name,i)=><button key={name} aria-pressed={page===i} onClick={()=>{if(edit&&i===1)go(0);else go(i)}}>{name}</button>)}</nav>
+ <nav>{!edit&&<button aria-pressed={page===home} onClick={()=>go(home)}>家庭首页</button>}{pages.map((name,i)=><button key={name} aria-pressed={page===i} onClick={()=>{if(edit&&i===1)go(0);else if(i===3)scenes();else go(i)}}>{name}</button>)}</nav>
  <div className="row"><small>{online?'● 已连接':'正在重连'}</small><button title="退出登录" onClick={close}><LogOut/></button></div></header>
- {page===3?<Scenes cfg={cfg}/>:page===2?<div className="inventory"><div className="row"><h2>物品清单 · {list.length}</h2><button onClick={begin}>添加物品</button>
+ {page===home?<Dashboard {...{plan,cfg,rooms,begin,scenes}} selected={selectedDevice} pick={pick} expand={()=>go(1)} details={()=>go(0)}/>:
+ page===3?<Scenes cfg={cfg} initialRun={run}/>:page===2?<div className="inventory"><div className="row"><h2>物品清单 · {list.length}</h2><button onClick={begin}>添加物品</button>
  <button onClick={()=>download(plan)}>导出 JSON</button><label className="button">导入 JSON<input type="file" hidden disabled={dirty} accept=".json" onChange={e=>{const f=e.target.files?.[0];if(f)importFile(f);e.target.value=''}}/></label></div>
  <div className="filters"><input placeholder="搜索物品名称" value={q} onChange={e=>query(e.target.value)}/><select value={area} onChange={e=>filterRoom(e.target.value)}><option value="">全部房间</option>{roomOptions}</select><select value={type} onChange={e=>filter(e.target.value)}><option value="">全部类别</option>{types.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
  {dirty&&<p>正在查看草稿，保存后可导入。导入采用追加方式，编号冲突时整批取消。</p>}

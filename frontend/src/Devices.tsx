@@ -14,7 +14,7 @@ function History({d}:{d:Device}){
  <div className="history">{data.slice().reverse().map((l,i)=><p key={i}>{new Date(l.time*1000).toLocaleString()} · {valueText(l.value)}</p>)}</div></>}
  </>
 }
-export function DevicePanel({d,cfg,demo}:{d:Device,cfg:Config,demo:boolean}){
+export function useCommand(d:Device){
  const cmd=useHome(s=>s.snap.commands.find(c=>c.device===d.id))
  const [local,set]=useState<Command>()
  const [sending,lock]=useState(false)
@@ -37,6 +37,10 @@ export function DevicePanel({d,cfg,demo}:{d:Device,cfg:Config,demo:boolean}){
    }
   }catch(e){report(e)}finally{lock(false)}
  }
+ return {busy,current,send}
+}
+export function DevicePanel({d,cfg,demo}:{d:Device,cfg:Config,demo:boolean}){
+ const {busy,current,send}=useCommand(d)
  const simulate=(mode:string)=>api('devices/'+d.id+'/simulation?mode='+mode,'POST').catch(report)
  return <><div className="row"><h2>{d.name}</h2><b className="badge">{summary(d)}</b></div>
  <small>{d.id.slice(0,14)} · {date(d.updated)} 更新</small>
@@ -52,9 +56,10 @@ export function DevicePanel({d,cfg,demo}:{d:Device,cfg:Config,demo:boolean}){
  <History d={d}/></>
 }
 type Run={id:string,scene:string,status:string,explanation:string,actions:{action:string,status:string,reason:string}[]}
-export function Scenes({cfg}:{cfg:Config}){
+export const startScene=(key:string)=>api<{runId:string}>('scenes/'+key+'/runs','POST',{requestId:id()})
+export function Scenes({cfg,initialRun=''}:{cfg:Config,initialRun?:string}){
  const {eventId,environment,rule}=useHome(s=>s.snap)
- const [runs,set]=useState<Run[]>([]),[rid,choose]=useState(''),[run,detail]=useState<Run>()
+ const [runs,set]=useState<Run[]>([]),[rid,choose]=useState(initialRun),[run,detail]=useState<Run>()
  const [env,edit]=useState<Env>(()=>environment.time?environment:{indoor:32,outdoor:35,humidity:75,season:'夏季',lux:80,online:true})
  useEffect(()=>{let alive=true;api<Run[]>('scene-runs').then(async r=>{
   if(!alive)return
@@ -66,7 +71,7 @@ export function Scenes({cfg}:{cfg:Config}){
   api('env/latest','POST',{season,indoor,outdoor,lux,humidity,online}).catch(report);choose('')
  }
  return <div className="scenePage"><section><h2>一键场景</h2><p>先提交环境读数，再选择场景。手动接管期间自动动作会跳过该设备。</p><div className="row">
- {Object.entries(cfg.scenes).map(([k,v])=><button key={k} className="primary" onClick={()=>api<{runId:string}>('scenes/'+k+'/runs','POST',{requestId:id()}).then(r=>choose(r.runId)).catch(report)}>{v.name}</button>)}</div>
+ {Object.entries(cfg.scenes).map(([k,v])=><button key={k} className="primary" onClick={()=>startScene(k).then(r=>choose(r.runId)).catch(report)}>{v.name}</button>)}</div>
  <h3>执行记录</h3>{runs.length?<select value={rid||runs[0].id} onChange={e=>choose(e.target.value)}>{runs.map((r,i)=><option key={r.id} value={r.id}>{i+1} · {label[r.scene]} · {label[r.status]}</option>)}</select>:<p>暂无记录</p>}
  {run&&<><p className="message">{run.explanation}</p>{run.actions.map((a,i)=><div className="result" key={i}><b>{a.action}</b><span>{label[a.status]} · {a.reason}</span></div>)}</>}</section>
  <section><h2>模拟环境</h2><small>{environment.time?'最近采样 '+date(environment.time):'还没有采样'}</small>

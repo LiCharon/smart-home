@@ -60,7 +60,9 @@ def check():
             page.goto(url)
             page.locator('input').first.fill(pwd)
             hit('进入我的家')
-            page.locator('.map').wait_for()
+            page.locator('.map, .dashboard').first.wait_for()
+            if page.locator('.dashboard').count():
+                hit('平面图')
         (root/'runtime').mkdir(exist_ok=True)
         with server(folder) as (url,pwd):
             login(url,pwd)
@@ -77,6 +79,7 @@ def check():
             hit('保存布局')
             page.get_by_role('switch').first.wait_for()
             page.reload()
+            hit('平面图')
             sw=page.get_by_role('switch').first
             expect(sw).to_have_attribute('aria-checked','false')
             sw.click()
@@ -90,6 +93,10 @@ def check():
         with tempfile.TemporaryDirectory() as demo,server(demo) as (url,pwd):
             login(url,pwd)
             hit('载入演示家庭')
+            expect(page.locator('.appliance')).to_have_count(9)
+            expect(page.locator('.quick')).to_contain_text('客厅灯')
+            hit('控制与历史')
+            page.locator('.stepper button').last.wait_for()
             page.get_by_role('switch').first.wait_for()
             durations=[]
             for i in range(20):
@@ -128,9 +135,11 @@ def check():
             cdp.send('Network.setCacheDisabled',{'cacheDisabled':True})
             for i in range(5):
                 page.reload(wait_until='domcontentloaded')
-                page.wait_for_function("document.querySelectorAll('g[data-id]').length===50&&!!document.querySelector('[role=switch]')")
+                page.wait_for_function("document.querySelectorAll('.appliance').length===9&&!!document.querySelector('[role=switch]')")
                 timings.append(page.evaluate("performance.now()"))
-            print('cold loads ms',timings)
+            print('dashboard cards ready ms',timings)
+            hit('平面图')
+            expect(page.locator('g[data-id]')).to_have_count(50)
             print('50 items',page.evaluate('''()=>new Promise(resolve=>{
               let count=0,begin=performance.now(),prev=begin,worst=0
               const animate=t=>{

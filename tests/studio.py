@@ -86,6 +86,7 @@ def check():
         assert read_plan()==saved
         other.close()
         page.reload()
+        hit('平面图')
         expect(page.locator('.map g[data-id]')).to_have_count(20)
         hit('物品清单')
         page.get_by_placeholder('搜索物品名称').fill('备用灯')
