@@ -19,8 +19,10 @@ function Room({plan,types,select,night,overlay}:{night:boolean;overlay:RefObject
    const v=new Vector3(o.x,types.find(t=>t.id===o.typeId)?.icon==='sensor'?.92:o.typeId==='curtain'?2.55:o.typeId==='ac'?2.3:2.75,o.y).project(camera)
    const x=(1+v.x)*size.width/2
    let y=(1-v.y)*size.height/2
-   while(occupied.some(([a,b])=>Math.abs(a-x)<16&&Math.abs(b-y)<16))y-=16
-   occupied.push([x,y])
+   const full=!!btn.closest('.controlDesk')
+   const w=full?btn.offsetWidth+3:16,h=full?btn.offsetHeight+3:16
+   while(occupied.some(([a,b,width,height])=>Math.abs(a-x)<(w+width)/2&&Math.abs(b-y)<(h+height)/2))y-=h
+   occupied.push([x,y,w,h])
    btn.style.left=x+'px';btn.style.top=y+'px'
   }
  })

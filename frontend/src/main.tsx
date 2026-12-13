@@ -2,6 +2,7 @@ import {lazy,Suspense,useState,useEffect,type ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {LogOut,Trash2} from 'lucide-react'
 import {Studio} from './Studio'
+import {thumbs} from './pics'
 import mark from './qiju.svg'
 import {Board} from './Plan'
 import {DevicePanel,Scenes} from './Devices'
@@ -65,7 +66,7 @@ function Home({demo,exit}:{demo:boolean,exit:()=>void}){
  const close=()=>{if(!dirty||confirm('退出会丢弃未保存的修改，确定退出？'))exit()}
  function deviceList():ReactNode{
   return snap.devices.length?snap.devices.map(d=><div key={d.id} className="deviceRow"><button aria-pressed={selectedDevice?.id===d.id} onClick={()=>pick(d.furnitureId||d.id)}>
-  <span>{d.name}<small>{rooms.find(r=>r.id===d.room)?.name} · {d.furnitureId?date(d.updated):'未布放'}</small></span><b>{summary(d)}</b></button>
+  {thumbs[d.type]&&<img src={thumbs[d.type]} alt=""/>}<span title={d.name}>{d.name}<small>{rooms.find(r=>r.id===d.room)?.name} · {d.furnitureId?date(d.updated):'未布放'}</small></span><b>{summary(d)}</b></button>
   {!d.furnitureId&&<button title="永久删除设备" onClick={()=>{if(confirm('确认删除未绑定设备？'))api('devices/'+d.id,'DELETE').catch(report)}}><Trash2/></button>}</div>):<p>保存智能家具后，设备会出现在这里。</p>
  }
  if(edit&&page===0)return <Studio {...{plan,types,selected,pick,room,setRoom,roomOptions,newRoom,change,dirty,save,saving,close}}
@@ -86,9 +87,9 @@ function Home({demo,exit}:{demo:boolean,exit:()=>void}){
  <><div className="tools"><b>我的家</b><small>{dirty?'未保存':'版本 '+plan.version}</small>
 
  <div className="space"/><button className="primary" onClick={begin}>编辑布局</button></div>
- <main className={page===1?'viewer':''}>{page===0&&<aside><h2>设备列表</h2>{deviceList()}</aside>}
+ <main className={'controlDesk '+(page===1?'viewer':'')}>{page===0&&<aside><h2>设备列表 <small>{snap.devices.length}</small></h2>{deviceList()}</aside>}
  {page===0?<Board {...common} change={change} edit={false} draw={false} add={()=>{}} stop={()=>{}}/>:<Suspense fallback={<p>正在载入三维空间…</p>}><Viewer {...common}/></Suspense>}
- <aside>{selectedDevice?<DevicePanel key={selectedDevice.id} d={selectedDevice} cfg={cfg} demo={demo}/>:<><h2>{chosen?.name||'设备控制'}</h2><p>点击设备图标查看状态和历史。</p>{page===1&&deviceList()}</>}</aside></main></>}
+ <aside key={selectedDevice?.id}>{selectedDevice?<DevicePanel d={selectedDevice} room={rooms.find(r=>r.id===selectedDevice.room)?.name} cfg={cfg} demo={demo}/>:<><h2>{chosen?.name||'设备控制'}</h2><p>点击设备图标查看状态和历史。</p>{page===1&&deviceList()}</>}</aside></main></>}
  </>
 }
 function App(){

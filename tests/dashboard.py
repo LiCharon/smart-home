@@ -41,7 +41,7 @@ def check():
         expect(page.locator('.adjust')).to_contain_text('85%')
         hit('控制与历史')
         expect(page.locator('aside h2').last).to_have_text('客厅灯')
-        expect(page.locator('.stepper b').first).to_have_text('85')
+        expect(page.get_by_role('slider',name='亮度')).to_have_value('85')
         page.locator('label select').first.select_option('reject')
         expect(page.locator('label select').first).to_have_value('reject')
         hit('家庭首页')
