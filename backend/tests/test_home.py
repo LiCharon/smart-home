@@ -167,6 +167,64 @@ def test_manual_priority_and_resampling(client):
     wait_for_power(False)
 
 
+def test_presence_and_drying(client):
+    plan = client.post('/api/demo').json()
+    ac = next(o['deviceId'] for o in plan['furniture'] if o['typeId']=='ac')
+    sample = dict(season='夏季',indoor=27,outdoor=30,humidity=75,lux=80,online=True)
+    assert client.post('/api/env/latest',json=sample).is_success
+    assert client.get('/api/env/latest').json().get('occupied') is None
+    assert client.post('/api/env/latest',json=sample|{'occupied':'false'}).status_code==422
+    assert client.post('/api/env/latest',json=sample|{'occupied':True}).is_success
+    assert client.put('/api/automation?enabled=true').is_success
+
+    def states():
+        for _ in range(120):
+            runs = client.get('/api/scene-runs').json()
+            if runs and runs[0]['status']!='pending':
+                assert runs[0]['status']=='success', runs[0]
+                return {d['id']:d['state'] for d in client.get('/api/devices').json()['devices']}
+            time.sleep(.05)
+        pytest.fail('自动调节未完成')
+
+    def update(**values):
+        assert client.post('/api/env/latest',json=sample|{'occupied':True}|values).is_success
+        return states()
+
+    dry = states()
+    assert dry[ac]['power'] and dry[ac]['mode']=='除湿' and dry['lamp-01']['power']
+    assert update(humidity=70)[ac]['mode']=='除湿'
+    assert not update(humidity=65)[ac]['power']
+    assert not update(humidity=70)[ac]['power']
+    hot = update(indoor=32,outdoor=35)
+    assert hot[ac]['power'] and hot[ac]['mode']=='制冷' and hot[ac]['temperature']==26
+    assert update(occupied=False,online=False)==hot
+    away = update(occupied=False)
+    assert all(not s['power'] for s in away.values() if 'power' in s)
+    assert all(away[k]==v for k,v in hot.items() if 'opening' in v)
+    assert '无人' in client.get('/api/scene-runs').json()[0]['explanation']
+    assert update(season='冬季',indoor=14,outdoor=5)[ac]['mode']=='制热'
+
+    cmd = dict(requestId='hold-lamp', capability='power', value=True)
+    assert client.post('/api/devices/lamp-01/commands',json=cmd).status_code==202
+    for _ in range(40):
+        if client.get('/api/commands/hold-lamp').json()['status']=='success':
+            break
+        time.sleep(.05)
+    else:
+        pytest.fail('手动开灯未确认')
+    assert client.post('/api/env/latest',json=sample|{'occupied':False}).is_success
+    for _ in range(80):
+        run = client.get('/api/scene-runs').json()[0]
+        if run['status']!='pending':
+            break
+        time.sleep(.05)
+    assert run['status']=='partial'
+    actions = client.get('/api/scene-runs/'+run['id']).json()['actions']
+    assert any(a['status']=='skipped' and '手动接管' in a['reason'] for a in actions)
+    final = {d['id']:d['state'] for d in client.get('/api/devices').json()['devices']}
+    assert final['lamp-01']['power'] and not final[ac]['power']
+
+
 def test_add_template_by_configuration(tmp_path, monkeypatch):
     import json
     import shutil

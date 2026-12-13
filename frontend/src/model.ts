@@ -7,8 +7,8 @@ export type Item=Room & {typeId:string,roomId:string,x:number,y:number,rotation:
 export type Plan={version:number,walls:Wall[],furniture:Item[]}
 export type Value=boolean|string|number
 export type Device=Room & {type:string,room:string,state:Record<string,Value>,version:number,online:boolean,updated:number,sync:number,hold:number,fault:string,furnitureId:string}
-export type Config={furniture:Template[],capabilities:Record<string,Record<string,boolean|number[]|string[]|null>>,scenes:Record<string,{name:string,room?:string,delayMs?:number}>,automation:{maxAge:number,dark:number,bright:number}}
-export type Env={season:string,indoor:number,outdoor:number,lux:number,humidity:number,online:boolean,time?:number}
+export type Config={furniture:Template[],capabilities:Record<string,Record<string,boolean|number[]|string[]|null>>,scenes:Record<string,{name:string,room?:string,delayMs?:number}>,automation:{maxAge:number,dark:number,bright:number,dryStart:number,dryStop:number}}
+export type Env={season:string,indoor:number,outdoor:number,lux:number,humidity:number,online:boolean,time?:number,occupied?:boolean|null}
 export type Command={id:string,device:string,status:string,reason:string,capability:string}
 export type Snapshot={eventId:number,devices:Device[],commands:Command[],rule:{enabled:number,reason:string},environment:Env}
 export const empty:Plan={version:0,walls:[],furniture:[]}
@@ -20,7 +20,14 @@ export const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),
 export const date=(s:number)=>new Date(s*1000).toLocaleTimeString('zh-CN',{hour12:false})
 export const label:Record<string,string>={power:'电源',brightness:'亮度 %',colorTemp:'色温 K',temperature:'设定温度 °C',mode:'模式',fan:'风速',opening:'开度 %',indoor:'室温 °C',humidity:'湿度 %',success:'成功',failed:'失败',partial:'部分完成',skipped:'跳过',pending:'执行中',timeout:'超时',interrupted:'已中断',adaptive:'环境自适应',home:'回家',away:'离家',sleep:'睡眠'}
 export const valueText=(v:Value)=>typeof v==='boolean'?v?'开':'关':v??'暂无'
-export const summary=(d:Pick<Device,'online'|'sync'|'type'|'state'>)=>!d.online?'离线':d.sync?'待同步':d.state.power===false?'已关':d.type==='ac'?d.state.temperature+'°C':d.type==='sensor'?(d.state.indoor??'—')+'°C':(d.state.brightness??d.state.opening)+'%'
+export const summary=(d:Pick<Device,'online'|'sync'|'type'|'state'>)=>{
+  if(!d.online) return '离线'
+  if(d.sync) return '待同步'
+  if(d.state.power===false) return '已关'
+  if(d.type==='ac') return d.state.mode==='除湿'?'除湿':d.state.temperature+'°C'
+  if(d.type==='sensor') return (d.state.indoor??'—')+'°C'
+  return (d.state.brightness??d.state.opening)+'%'
+}
 export const report=(e:unknown)=>useHome.setState({error:e instanceof Error?e.message:String(e)})
 export async function api<T=unknown>(path:string,method='GET',body?:unknown):Promise<T>{
  const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)})

@@ -260,6 +260,7 @@ class Environment(Model):
     humidity:float=Field(ge=0,le=100)
     lux:float=Field(ge=0,le=200000)
     online:bool
+    occupied:bool | None = None
 
 
 @app.get('/api/env/latest')

@@ -78,7 +78,7 @@ const fields=[
  ['humidity','湿度','%',0,100,Droplets],['lux','光照','lx',0,200000,Sun]
 ] as const
 
-type Draft=Pick<Env,'season'|'online'> & Record<typeof fields[number][0],string|number>
+type Draft=Pick<Env,'season'|'online'|'occupied'> & Record<typeof fields[number][0],string|number>
 function Environment({cfg,waiting,latest,lastAuto}:{cfg:Config,waiting:boolean,latest:()=>void,lastAuto?:RecordHead}){
  const {environment,rule,devices,eventId}=useHome(s=>s.snap)
  const [draft,edit]=useState<Draft>(),[posting,lock]=useState(false)
@@ -87,20 +87,21 @@ function Environment({cfg,waiting,latest,lastAuto}:{cfg:Config,waiting:boolean,l
   const timer=setInterval(()=>tick(Date.now()/1000),1000)
   return()=>clearInterval(timer)
  },[])
- const env=draft||(environment.time?environment:examples['夏日傍晚'])
- const {maxAge,dark,bright}=cfg.automation
+ const env=draft||(environment.time?environment:{...examples['夏日傍晚'],occupied:true})
+ const {maxAge,dark,bright,dryStart,dryStop}=cfg.automation
  const held=devices.filter(d=>d.furnitureId&&d.hold>now)
  const state=!environment.time?'还没有采样':!environment.online?'读数无效':now-environment.time>maxAge?'读数过期':'有效'
  const disabled=waiting||posting||eventId<0
- const band=state!=='有效'?-1:environment.lux<dark?0:environment.lux>bright?2:1
+ const away=state==='有效'&&environment.occupied===false
+ const band=state!=='有效'||away?-1:environment.lux<dark?0:environment.lux>bright?2:1
  const reason=lastAuto&&lastAuto.time>=(environment.time||0)&&lastAuto.status!=='pending'?
   '最近自动调节 · '+date(lastAuto.time)+' · '+label[lastAuto.status]:rule.reason
  async function submit(form:HTMLFormElement){
-  const {season,online}=env
+  const {season,online,occupied}=env
   const values=new FormData(form)
   lock(true)
   try{
-   await api('env/latest','POST',{season,online,...Object.fromEntries(fields.map(([k])=>[k,Number(values.get(k))]))})
+   await api('env/latest','POST',{season,online,occupied,...Object.fromEntries(fields.map(([k])=>[k,Number(values.get(k))]))})
    edit(undefined)
    if(rule.enabled)latest()
   }catch(e){report(e)}finally{lock(false)}
@@ -114,7 +115,10 @@ function Environment({cfg,waiting,latest,lastAuto}:{cfg:Config,waiting:boolean,l
  <section><div className="row"><h2>模拟环境</h2><small className={state==='有效'?'success':''}>{environment.time?'最近采样 '+date(environment.time)+' · ':''}{state}</small></div>
  <form onSubmit={e=>{e.preventDefault();submit(e.currentTarget)}}>
  <fieldset disabled={posting}>
- <div className="examples">{Object.entries(examples).map(([name,v])=><button type="button" key={name} onClick={()=>edit({...v})}>{name}</button>)}</div>
+ <div className="examples">{Object.entries(examples).map(([name,v])=><button type="button" key={name} onClick={()=>edit({...v,occupied:env.occupied})}>{name}</button>)}</div>
+ <div className="presence" role="group" aria-label="全屋在家状态"><b>全屋</b>
+ {([true,false,null] as const).map((v,i)=><button key={i} type="button" aria-pressed={(env.occupied??null)===v} onClick={()=>edit({...env,occupied:v})}>{['有人','无人','未知'][i]}</button>)}
+ </div>
  <div className="row"><label>季节<select value={env.season} onChange={e=>edit({...env,season:e.target.value})}>{['春季','夏季','秋季','冬季'].map(v=><option key={v}>{v}</option>)}</select></label>
  <label>读数有效<input type="checkbox" checked={env.online} onChange={e=>edit({...env,online:e.target.checked})}/></label></div>
  <div className="samples">{fields.map(([k,name,unit,min,max,Icon])=><label key={k}>
@@ -126,7 +130,9 @@ function Environment({cfg,waiting,latest,lastAuto}:{cfg:Config,waiting:boolean,l
  </form></section>
  <section className="automation">
  <label><Zap/>环境自适应<input type="checkbox" aria-label="采样时自动调节灯光与空调" disabled={disabled} checked={!!rule.enabled} onChange={e=>toggle(e.target.checked)}/></label>
- <p>启用时及每次采样后调节全屋灯光与空调。读数有效期 {maxAge} 秒。</p>
+ <p>启用时及每次提交后判断，读数有效 {maxAge} 秒。无人时关闭灯和空调，手动接管优先。</p>
+ <p className="dryRule">{away?'已采样为无人，暂停按光照和温湿度调节。':environment.time&&environment.occupied==null?'在家状态未知，仅按光照和温度调节。':
+ '有人时温控优先。无需制冷或制热时，湿度达到 '+dryStart+'% 开始除湿，降至 '+dryStop+'% 停止。'}</p>
  <div className="luxBands">{['低于 '+dark+' lx',dark+'–'+bright+' lx','高于 '+bright+' lx'].map((text,i)=>
  <span key={i} aria-current={band===i}>{text}<b>{['开灯','保持','关灯'][i]}</b></span>)}</div>
  <p className="autoReason" role="status">{posting?'正在提交…':!rule.enabled?'自动调节已暂停':waiting?'场景执行中，详情见执行记录':reason}</p>

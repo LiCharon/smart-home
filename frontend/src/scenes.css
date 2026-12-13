@@ -51,6 +51,11 @@ body:has(.scenePage){background:linear-gradient(145deg,#e2efff,#f3f7ff 65%);min-
 .examples{margin:16px 0 13px}
 .scenePage .examples button{padding:8px 0;background:#f1f6ff;border:0;color:#325f98;font-size:13px;margin:0}
 .scenePage .examples button:hover{background:#deecff}
+.presence{display:flex;align-items:center;gap:6px;margin:10px 0 14px}
+.presence b{font-weight:500;margin-right:8px}
+.scenePage .presence button{flex:1;margin:0;padding:6px;font-size:13px}
+.scenePage .presence button[aria-pressed=true]{color:white;background:#247bf1;border-color:transparent}
+.automation .dryRule{color:#315886;background:#f1f6ff;border-radius:10px;padding:7px 10px}
 .scenePage label{margin:0;gap:8px}
 .scenePage form select{width:auto;padding:5px 12px}
 .scenePage input[type=checkbox]{margin:0;cursor:pointer;appearance:none;position:relative;width:39px;height:22px;border:none;border-radius:20px;padding:0;background:#b1c1d7}

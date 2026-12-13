@@ -35,6 +35,26 @@ def climate(env,state):
     return [('power',True),('mode',mode),('temperature',target)],why+'，启动'+mode
 
 
+def adaptive_ac(env,state,rule):
+    steps,why=climate(env,state)
+    if not valid(env) or env.get('occupied') is not True:
+        return steps,why
+    # An active heating/cooling demand has priority over humidity.
+    if ('power',True) in steps:
+        if env['humidity']>=rule['dryStart'] or state['mode']=='除湿':
+            why+='，温控优先于除湿'
+        return steps,why
+    h=env['humidity']
+    drying=state['power'] and state['mode']=='除湿'
+    if h>=rule['dryStart']:
+        return [('mode','除湿'),('power',True)],f"无需制冷或制热，湿度 {h:g}% 达到 {rule['dryStart']}%，开启除湿"
+    if drying:
+        if h<=rule['dryStop']:
+            return [('power',False)],f"湿度 {h:g}% 已降至 {rule['dryStop']}% 或以下，停止除湿"
+        return [],f"湿度 {h:g}% 尚未降至 {rule['dryStop']}%，继续除湿"
+    return steps,why
+
+
 def plan(c,key):
     cfg=config()
     env=automation.latest(c)
@@ -43,20 +63,32 @@ def plan(c,key):
     rooms={r['id']:r['name'] for r in homes.rooms(c)}
     actions=[]
     reasons=[]
+    if auto:
+        if not valid(env):
+            return [],'环境读数缺失、离线或过期',scene
+        if env.get('occupied') is False:
+            reasons.append('全屋无人，优先关闭灯和空调，窗帘保持原状')
+        elif env.get('occupied') is None:
+            reasons.append('在家状态未知，沿用光照与温控规则')
     for d in equipment.devices(c):
         if not d['furnitureId'] or ('room' in scene and rooms[d['room']]!=scene['room']):
             continue
         kind=d['type']
         seq=[]
         reason=''
-        if kind=='ac' and key!='away':
-            seq,reason=climate(env,d['state'])
+        if auto and env.get('occupied') is False:
+            if kind in ('lamp','ac'):
+                seq=[('power',False)]
+        elif kind=='ac' and key!='away':
+            seq,reason=adaptive_ac(env,d['state'],scene) if auto else climate(env,d['state'])
             reasons.append(reason)
         elif kind=='lamp':
             if auto:
-                if valid(env) and (env['lux']<scene['dark'] or env['lux']>scene['bright']):
+                if env['lux']<scene['dark'] or env['lux']>scene['bright']:
                     seq=[('power',env['lux']<scene['dark'])]
                     reasons.append(f"照度 {env['lux']} lx")
+                else:
+                    reasons.append(f"照度 {env['lux']} lx，保持灯光")
             else:
                 seq=[('power',key!='away')]
                 if key!='away':

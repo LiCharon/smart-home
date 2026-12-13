@@ -157,7 +157,8 @@
       "mode": [
         "制冷",
         "制热",
-        "送风"
+        "送风",
+        "除湿"
       ],
       "fan": [
         "自动",
@@ -205,6 +206,8 @@
   "automation": {
     "dark": 120,
     "bright": 400,
+    "dryStart": 75,
+    "dryStop": 65,
     "holdSeconds": 120,
     "maxAge": 60
   }

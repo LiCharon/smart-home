@@ -78,6 +78,8 @@ def init():
         c.execute("UPDATE devices SET fault='normal'")
         c.execute("DELETE FROM sessions WHERE expires<?",(now(),))
         cfg = config()
+        auto = cfg['automation']
+        require(0 <= auto['dryStop'] < auto['dryStart'] <= 100, '除湿湿度阈值配置错误')
         for key, caps in cfg['capabilities'].items():
             c.execute('INSERT OR REPLACE INTO device_types VALUES(?,?)',(key,dump(caps)))
         seen = set()
