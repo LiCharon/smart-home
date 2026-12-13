@@ -1,0 +1,37 @@
+import {useState} from 'react'
+import {ArrowRight,Eye,EyeOff,KeyRound} from 'lucide-react'
+import {api,useHome} from './model'
+import mark from './qiju.svg'
+import welcome from './welcome.svg'
+import './login.css'
+
+type Session={ok:boolean,demo:boolean}
+
+export function Login({signedIn}:{signedIn:(session:Session)=>void}){
+ const [password,enter]=useState(''),[visible,reveal]=useState(false)
+ const [busy,lock]=useState(false),[error,warn]=useState('')
+ async function login(){
+  if(busy)return
+  lock(true);warn('');useHome.setState({error:''})
+  try{
+   await api('session','POST',{password})
+   enter('')
+   signedIn(await api<Session>('session'))
+  }catch(e){
+   reveal(false)
+   warn(e instanceof TypeError?'无法连接家庭服务，请检查启动窗口。':e instanceof Error?e.message:'登录失败，请重试。')
+  }finally{lock(false)}
+ }
+ return <div className="login"><div className="entry">
+ <div className="welcomeArt"><img src={welcome} alt=""/><div className="brand"><img width="40" src={mark} alt=""/>栖居</div></div>
+ <form onSubmit={e=>{e.preventDefault();login()}}>
+ <h1>欢迎回家</h1><p>登录栖居，查看户型与设备状态</p>
+ <label htmlFor="home-password">家庭口令</label>
+ <div className="passField"><KeyRound/>
+ <input id="home-password" type={visible?'text':'password'} autoComplete="current-password" placeholder="请输入家庭口令" value={password}
+ aria-invalid={!!error} aria-describedby="login-note" required disabled={busy} onChange={e=>{enter(e.target.value);warn('')}}/>
+ <button type="button" aria-label={visible?'隐藏口令':'显示口令'} disabled={busy} onClick={()=>reveal(!visible)}>{visible?<EyeOff/>:<Eye/>}</button></div>
+ <div id="login-note">{error?<span role="alert">{error}</span>:<small>口令可在本次启动服务的窗口中查看</small>}</div>
+ <button className="primary" disabled={busy}>{busy?'正在登录…':'进入我的家'}<ArrowRight/></button>
+ </form></div></div>
+}

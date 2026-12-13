@@ -15,7 +15,7 @@ python=root/('backend/.venv/Scripts/python.exe' if os.name=='nt' else 'backend/.
 
 
 @contextmanager
-def server(folder):
+def server(folder, project=root):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0))
         port=str(sock.getsockname()[1])
@@ -26,7 +26,7 @@ def server(folder):
     if os.name=='nt':
         executable=subprocess.check_output([python,'-c','import sys; print(sys._base_executable)'],text=True).strip()
         env['PYTHONPATH']=str(root/'backend/.venv/Lib/site-packages')
-    proc=subprocess.Popen([executable,'launch.py'],env=env,cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    proc=subprocess.Popen([executable,'launch.py'],env=env,cwd=project,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):
             try:
