@@ -55,10 +55,40 @@ def test_command(client,mode,status):
     assert len(rows)==int(mode=='normal')
 
 
+def test_failed_batch_preserves_devices_and_version(client):
+    original = client.post('/api/demo').json()
+    before = client.get('/api/devices').json()
+    lamp = original['furniture'][0]
+    batch = dict(formatVersion=1, baseVersion=original['version'], furniture=[
+        lamp | dict(id='new-lamp', deviceId=None),
+        lamp | dict(id='duplicate-binding'),
+    ])
+    assert client.post('/api/furniture/import', json=batch).status_code == 422
+    assert client.get('/api/floor-plan').json() == original
+    assert client.get('/api/devices').json() == before
+
+
+def test_room_and_device_lifecycle(client):
+    room = dict(id='study', name='书房')
+    assert client.post('/api/rooms', json=room).is_success
+    assert client.post('/api/rooms', json=room).status_code == 409
+    assert room in client.get('/api/rooms').json()
+    item = dict(id='desk', typeId='lamp', roomId='study', x=1, y=2)
+    saved = client.post('/api/furniture?baseVersion=0', json=item).json()
+    device = saved['furniture'][0]['deviceId']
+    assert client.delete('/api/devices/'+device).status_code == 409
+    assert client.delete('/api/furniture/desk?baseVersion=1').is_success
+    assert client.delete('/api/devices/'+device).is_success
+    assert client.delete('/api/devices/'+device).status_code == 404
+    assert client.get('/api/devices').json()['devices'] == []
+
+
 def test_scene(client):
     client.post('/api/demo')
     response=client.post('/api/scenes/home/runs',json={'requestId':'test'})
     assert response.status_code==202
+    assert client.post('/api/scenes/home/runs',json={'requestId':'test'}).json() == response.json()
+    assert client.post('/api/scenes/away/runs',json={'requestId':'test'}).status_code == 409
     for _ in range(45):
         r=client.get('/api/scene-runs/test').json()
         if r['status']!='pending':
@@ -66,6 +96,9 @@ def test_scene(client):
         time.sleep(.1)
     assert r['status']=='partial'
     assert {'success','skipped'}=={a['status'] for a in r['actions']}
+    assert [a['position'] for a in r['actions']] == list(range(len(r['actions'])))
+    assert len(client.get('/api/scene-runs').json()) == 1
+    assert client.get('/api/scene-runs/not-found').status_code == 404
 
 
 def test_climate():

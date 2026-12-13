@@ -1,13 +1,9 @@
 from math import floor
 from uuid import uuid4
 import asyncio
-from ..data.db import db, load, dump, now, config, emit, Error, require
+from ..data import automation, homes, equipment
+from ..data.db import db, now, config, emit, Error, require
 from ..control import service
-
-
-def latest(c):
-    r=c.execute('SELECT * FROM environment_logs ORDER BY id DESC LIMIT 1').fetchone()
-    return (load(r['value'])|{'time':r['time']}) if r else {}
 
 
 def valid(env):
@@ -41,13 +37,13 @@ def climate(env,state):
 
 def plan(c,key):
     cfg=config()
-    env=latest(c)
+    env=automation.latest(c)
     auto=key=='adaptive'
     scene=cfg['automation'] if auto else cfg['scenes'][key]
-    rooms={r['id']:r['name'] for r in c.execute('SELECT * FROM rooms')}
+    rooms={r['id']:r['name'] for r in homes.rooms(c)}
     actions=[]
     reasons=[]
-    for d in service.devices(c):
+    for d in equipment.devices(c):
         if not d['furnitureId'] or ('room' in scene and rooms[d['room']]!=scene['room']):
             continue
         kind=d['type']
@@ -80,23 +76,21 @@ def plan(c,key):
 
 def start(key,rid):
     with db() as c:
-        existing=c.execute('SELECT * FROM scene_runs WHERE id=?',(rid,)).fetchone()
+        existing=automation.get_run(c,rid)
         if existing:
             require(existing['scene']==key,'场景请求编号冲突',409)
             return rid
         require(key in [*config()['scenes'],'adaptive'],'未知场景')
-        running=c.execute("SELECT scene FROM scene_runs WHERE status='pending'").fetchone()
+        running=automation.running(c)
         require(not running,'已有场景执行中',409)
         actions,why,cfg=plan(c,key)
         if not actions:
             if key=='adaptive':
-                c.execute("UPDATE automation_rules SET reason=?",(why+' · 无需调整',))
+                automation.set_reason(c,why+' · 无需调整')
                 return
             raise Error('没有符合场景房间条件的已布置设备')
-        c.execute("INSERT INTO scene_runs VALUES(?,?,'pending',?,?,?)",(rid,key,why,now(),dump(cfg)))
-        for i,(did,name,cap,val) in enumerate(actions):
-            c.execute("INSERT INTO scene_actions VALUES(?,?,?,?,'pending','')",
-                      (rid,i,did,f'{name} · {cap} = {val}'))
+        steps=[(did,f'{name} · {cap} = {val}') for did,name,cap,val in actions]
+        automation.insert_run(c,rid,key,why,cfg,steps)
         emit(c,'scene.updated',rid)
     service.launch(run(key,rid,actions,cfg))
     return rid
@@ -120,22 +114,22 @@ async def run(key,rid,actions,cfg):
             blocked.add(did)
         counts.append(status)
         with db() as c:
-            c.execute('UPDATE scene_actions SET status=?,reason=? WHERE run=? AND position=?',(status,reason,rid,i))
+            automation.finish_action(c,rid,i,status,reason)
             emit(c,'scene.updated',rid)
     with db() as c:
         result='success' if all(v=='success' for v in counts) else 'partial' if 'success' in counts else 'skipped' if set(counts)=={'skipped'} else 'failed'
-        c.execute('UPDATE scene_runs SET status=? WHERE id=?',(result,rid))
+        automation.finish_run(c,rid,result)
         if key=='adaptive':
-            c.execute("UPDATE automation_rules SET reason=?",('自动调节完成，详见执行记录',))
+            automation.set_reason(c,'自动调节完成，详见执行记录')
         emit(c,'scene.updated',rid)
 
 
 def auto():
     with db() as c:
-        enabled=c.execute('SELECT enabled FROM automation_rules').fetchone()[0]
+        enabled=automation.rule(c)['enabled']
     if enabled:
         try:
             start('adaptive',uuid4().hex)
         except Error as e:
             with db() as c:
-                c.execute('UPDATE automation_rules SET reason=?',(str(e),))
+                automation.set_reason(c,str(e))

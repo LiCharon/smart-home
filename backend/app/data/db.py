@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 now = time.time
 load = json.loads
+IntegrityError = sqlite3.IntegrityError
 
 
 def dump(value):
@@ -39,6 +40,26 @@ def db():
 
 def emit(c, kind, entity):
     c.execute("INSERT INTO events(type,entity,time) VALUES(?,?,?)", (kind, entity, now()))
+
+
+def cursor(c):
+    return c.execute('SELECT COALESCE(MAX(id),0) FROM events').fetchone()[0]
+
+
+def events_since(c, last):
+    return [dict(r) for r in c.execute('SELECT * FROM events WHERE id>? ORDER BY id', (last,))]
+
+
+def active_session(c, token):
+    return bool(c.execute('SELECT 1 FROM sessions WHERE token=? AND expires>?', (token,now())).fetchone())
+
+
+def add_session(c, token, expires):
+    c.execute('INSERT INTO sessions VALUES(?,?)', (token,expires))
+
+
+def remove_session(c, token):
+    c.execute('DELETE FROM sessions WHERE token=?', (token,))
 
 
 def config():

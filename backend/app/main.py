@@ -1,7 +1,6 @@
 import asyncio
 import os
 import secrets
-import sqlite3
 from contextlib import asynccontextmanager
 from typing import Literal
 from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
@@ -9,7 +8,9 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
-from .data.db import db, now, load, dump, init, emit, config, Error, require, ROOT
+from .data import homes, equipment, automation as rules
+from .data.db import (db, now, init, emit, config, Error, require, ROOT, IntegrityError,
+                      active_session, add_session, remove_session, cursor, events_since)
 from .policy import scenes, layout
 from .policy.layout import Model, Id, Plan, Item
 from .control import service
@@ -34,8 +35,7 @@ app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 
 def authenticated(request):
     with db() as c:
-        return bool(c.execute('SELECT 1 FROM sessions WHERE token=? AND expires>?',
-                              (request.cookies.get('session'),now())).fetchone())
+        return active_session(c,request.cookies.get('session'))
 
 
 def same_origin(request):
@@ -63,7 +63,7 @@ async def problem(_,exc):
     return fail(str(exc),exc.status)
 
 
-@app.exception_handler(sqlite3.IntegrityError)
+@app.exception_handler(IntegrityError)
 async def conflict(_,exc):
     return fail('存在重名或关联冲突',409)
 
@@ -88,7 +88,7 @@ async def login(body:Login,response:Response):
     require(secrets.compare_digest(body.password.encode(),PASSWORD.encode()),'口令错误',401)
     token=secrets.token_urlsafe()
     with db() as c:
-        c.execute('INSERT INTO sessions VALUES(?,?)',(token,now()+43200))
+        add_session(c,token,now()+43200)
     response.set_cookie('session',token,httponly=True,samesite='strict',max_age=43200)
     return {'ok':True}
 
@@ -101,7 +101,7 @@ async def session(req:Request):
 @app.delete('/api/session')
 async def logout(req:Request,response:Response):
     with db() as c:
-        c.execute('DELETE FROM sessions WHERE token=?',(req.cookies.get('session'),))
+        remove_session(c,req.cookies.get('session'))
     response.delete_cookie('session')
     return {'ok':True}
 
@@ -109,7 +109,7 @@ async def logout(req:Request,response:Response):
 @app.get('/api/rooms')
 async def rooms():
     with db() as c:
-        return [dict(r) for r in c.execute('SELECT * FROM rooms')]
+        return homes.rooms(c)
 
 
 class Room(Model):
@@ -120,7 +120,7 @@ class Room(Model):
 @app.post('/api/rooms')
 async def room(body:Room):
     with db() as c:
-        c.execute('INSERT INTO rooms VALUES(?,?)',(body.id,body.name))
+        homes.add_room(c,body.id,body.name)
     return body
 
 
@@ -132,7 +132,7 @@ async def types():
 @app.get('/api/floor-plan')
 async def get_plan():
     with db() as c:
-        return layout.read(c)
+        return homes.read(c)
 
 
 @app.put('/api/floor-plan')
@@ -196,26 +196,21 @@ async def remove(fid:str,baseVersion:int):
     return await replace_items(baseVersion,[x for x in items if x['id']!=fid])
 
 
-def cursor(c):
-    return c.execute('SELECT COALESCE(MAX(id),0) FROM events').fetchone()[0]
-
-
 @app.get('/api/devices')
 async def devices():
     with db() as c:
-        return dict(devices=service.devices(c),eventId=cursor(c),
-                    commands=[dict(r) for r in c.execute('SELECT * FROM commands ORDER BY time DESC LIMIT 40')],
-                    environment=scenes.latest(c),rule=dict(c.execute('SELECT * FROM automation_rules').fetchone()))
+        return dict(devices=equipment.devices(c),eventId=cursor(c),
+                    commands=equipment.recent_commands(c),
+                    environment=rules.latest(c),rule=rules.rule(c))
 
 
 @app.delete('/api/devices/{did}')
 async def delete_device(did:str):
     with db() as c:
-        require(not c.execute('SELECT 1 FROM furniture WHERE device=?',(did,)).fetchone(),'请先解除家具绑定',409)
-        require(not c.execute("SELECT 1 FROM commands WHERE device=? AND status='pending'",(did,)).fetchone()
-                and not c.execute("SELECT 1 FROM scene_actions WHERE device=? AND status='pending'",(did,)).fetchone(),
+        require(not homes.is_bound(c,did),'请先解除家具绑定',409)
+        require(not equipment.has_pending_command(c,did) and not rules.has_pending_action(c,did),
                 '设备正在执行动作',409)
-        require(c.execute('DELETE FROM devices WHERE id=?',(did,)).rowcount,'未找到设备',404)
+        require(equipment.remove(c,did),'未找到设备',404)
         emit(c,'state.updated',did)
     return {'ok':True}
 
@@ -234,7 +229,7 @@ async def command(did:str,body:Command):
 @app.get('/api/commands/{rid}')
 async def result(rid:str):
     with db() as c:
-        r=c.execute('SELECT * FROM commands WHERE id=?',(rid,)).fetchone()
+        r=equipment.command(c,rid)
         require(r,'命令不存在',404)
         return dict(r)
 
@@ -243,10 +238,7 @@ async def result(rid:str):
 async def logs(did:str,capability:str='',start:float=0,end:float=1e12,page:int=1):
     require(1<=page<=100000 and start<=end,'非法查询范围')
     with db() as c:
-        rows=c.execute("""SELECT * FROM device_state_logs WHERE device=? AND (capability=? OR ?='')
-            AND time BETWEEN ? AND ? ORDER BY id DESC LIMIT 100 OFFSET ?""",
-            (did,capability,capability,start,end,(page-1)*100))
-        return [dict(r)|{'value':load(r['value'])} for r in rows][::-1]
+        return equipment.history(c,did,capability,start,end,page)
 
 
 @app.post('/api/devices/{did}/simulation')
@@ -254,9 +246,9 @@ async def fault(did:str,mode:Literal['normal','offline','reject','timeout','rele
     require(DEMO,'演示模式未启用',403)
     with db() as c:
         if mode=='release':
-            c.execute('UPDATE devices SET hold=0 WHERE id=?',(did,))
+            equipment.set_hold(c,did,0)
         else:
-            c.execute('UPDATE devices SET fault=? WHERE id=?',(mode,did))
+            equipment.set_fault(c,did,mode)
         emit(c,'state.updated',did)
     return {'ok':True}
 
@@ -273,14 +265,14 @@ class Environment(Model):
 @app.get('/api/env/latest')
 async def env():
     with db() as c:
-        return scenes.latest(c)
+        return rules.latest(c)
 
 
 @app.post('/api/env/latest')
 async def sample_env(body:Environment):
     with db() as c:
-        c.execute('INSERT INTO environment_logs(value,time) VALUES(?,?)',(dump(body.model_dump()),now()))
-        for d in service.devices(c):
+        rules.sample(c,body.model_dump())
+        for d in equipment.devices(c):
             if d['type']=='sensor' and body.online and d['online']:
                 service.report(c,d['id'],{'humidity':body.humidity,'indoor':body.indoor})
         emit(c,'environment.updated','home')
@@ -291,7 +283,7 @@ async def sample_env(body:Environment):
 @app.put('/api/automation')
 async def automation(enabled:bool):
     with db() as c:
-        c.execute('UPDATE automation_rules SET enabled=?,reason=?',(enabled,'已启用' if enabled else '已暂停'))
+        rules.set_enabled(c,enabled,'已启用' if enabled else '已暂停')
         emit(c,'automation.updated','adaptive')
     scenes.auto()
     return {'enabled':enabled}
@@ -314,15 +306,15 @@ async def trigger(key:str,body:Trigger):
 @app.get('/api/scene-runs')
 async def runs():
     with db() as c:
-        return [dict(r) for r in c.execute('SELECT * FROM scene_runs ORDER BY time DESC LIMIT 20')]
+        return rules.recent_runs(c)
 
 
 @app.get('/api/scene-runs/{rid}')
 async def run_info(rid:str):
     with db() as c:
-        run=c.execute('SELECT * FROM scene_runs WHERE id=?',(rid,)).fetchone()
+        run=rules.get_run(c,rid)
         require(run,'未找到执行记录',404)
-        return dict(run)|{'actions':[dict(r) for r in c.execute('SELECT * FROM scene_actions WHERE run=? ORDER BY position',(rid,))]}
+        return run|{'actions':rules.actions(c,rid)}
 
 
 @app.websocket('/ws/state')
@@ -336,7 +328,7 @@ async def stream(ws:WebSocket):
         while True:
             with db() as c:
                 high=cursor(c)
-                rows=c.execute('SELECT * FROM events WHERE id>? ORDER BY id',(last,)).fetchall() if 0<=last<high else []
+                rows=events_since(c,last) if 0<=last<high else []
             if last<0 or ticks%50==0:
                 if not authenticated(ws):
                     return await ws.close(code=1008)

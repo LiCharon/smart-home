@@ -1,7 +1,8 @@
 from uuid import uuid4
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Annotated
-from ..data.db import dump, load, now, require, emit, config
+from ..data import homes, equipment
+from ..data.db import require, emit, config
 
 Id = Annotated[str,Field(pattern=r'^[a-zA-Z0-9_-]{1,80}$')]
 Length = Annotated[float,Field(gt=0,le=50)]
@@ -38,32 +39,24 @@ class Plan(Model):
     furniture: list[Item] = Field(max_length=500)
 
 
-def read(c):
-    r = c.execute('SELECT * FROM floor_plans').fetchone()
-    return dict(version=r['version'], walls=load(r['walls']),
-                furniture=[load(row['data']) for row in c.execute('SELECT data FROM furniture')])
-
-
 def create_device(c, kind, room, name, fixed=None):
     did = fixed or kind+'-'+uuid4().hex
     capabilities = config()['capabilities'][kind]
     state = {k: (v[-1] if type(v[0])==int else v[0]) if isinstance(v,list) else v
              for k,v in capabilities.items()}
-    c.execute('INSERT INTO devices(id,type,room,name) VALUES(?,?,?,?)',(did,kind,room,name))
-    c.execute('INSERT INTO device_states VALUES(?,?,1,?,0)',(did,dump(state),now()))
+    equipment.create(c,did,kind,room,name,state)
     return did
 
 
 def save(c, plan):
     new = plan.baseVersion+1
-    require(c.execute('UPDATE floor_plans SET walls=?,version=? WHERE version=?',
-                      (dump([w.model_dump() for w in plan.walls]),new,plan.baseVersion)).rowcount,
+    require(homes.update_walls(c,plan.baseVersion,[w.model_dump() for w in plan.walls]),
             '布局已被其他页面修改。请先导出草稿，再重新加载。',409)
     require(all(w.start!=w.end for w in plan.walls),'墙体长度必须大于零')
     types = {t['id']:t for t in config()['furniture']}
-    rooms = {r[0] for r in c.execute('SELECT id FROM rooms')}
+    rooms = {r['id'] for r in homes.rooms(c)}
+    existing = equipment.device_types(c)
     ids, bound = set(), set()
-    c.execute('DELETE FROM furniture')
     for i, obj in enumerate(plan.furniture,1):
         prefix = f'第 {i} 项 · '
         require(obj.id not in ids and obj.typeId in types and obj.roomId in rooms,prefix+'编号重复或房间、类型无效')
@@ -75,24 +68,22 @@ def save(c, plan):
         obj.rotation %= 360
         kind = t.get('deviceType')
         if obj.deviceId:
-            row = c.execute('SELECT * FROM devices WHERE id=?',(obj.deviceId,)).fetchone()
-            require(row and row['type']==kind and row['id'] not in bound and not obj.unbound,
+            require(obj.deviceId in existing and existing[obj.deviceId]==kind and
+                    obj.deviceId not in bound and not obj.unbound,
                     prefix+'设备不存在、类型不匹配或已重复绑定')
-            c.execute('UPDATE devices SET room=?,name=? WHERE id=?',(obj.roomId,obj.name,obj.deviceId))
+            equipment.assign(c,obj.deviceId,obj.roomId,obj.name)
         elif kind and not obj.unbound:
             obj.deviceId = create_device(c,kind,obj.roomId,obj.name)
         if obj.deviceId:
             bound.add(obj.deviceId)
-        c.execute('INSERT INTO furniture VALUES(?,?,?,?,?)',
-                  (obj.id,obj.roomId,obj.typeId,obj.deviceId,dump(obj.model_dump())))
+    homes.replace_items(c,[obj.model_dump() for obj in plan.furniture])
     emit(c,'layout.updated',str(new))
-    return read(c)
+    return homes.read(c)
 
 
 def demo(c):
-    require(read(c)['version']==0,'演示数据只能装入未保存过的空白库',409)
-    for key,name in [('master','主卧'),('second','次卧'),('kitchen','厨房'),('bath','卫生间')]:
-        c.execute('INSERT OR IGNORE INTO rooms VALUES(?,?)',(key,name))
+    require(homes.read(c)['version']==0,'演示数据只能装入未保存过的空白库',409)
+    homes.seed_rooms(c,[('master','主卧'),('second','次卧'),('kitchen','厨房'),('bath','卫生间')])
     walls = [(0,0,10,0),(10,0,10,8.5),(10,8.5,0,8.5),(0,8.5,0,0),
              (6,0,6,3),(6,4,6,7),(6,8,6,8.5),(6,4.3,10,4.3),
              (0,5.5,1,5.5),(2,5.5,4,5.5),(5,5.5,6,5.5),(3,5.5,3,8.5)]
