@@ -52,7 +52,7 @@ export function HouseholdControls({admin}:{admin:boolean}){
   }).catch(error=>{
    if(!active)return
    setFailure(error instanceof ApiError&&error.status===404?
-    '当前服务仍在使用旧版本，请重启栖居服务后重试。':'无法读取门锁和总闸状态，请重试。')
+    '当前服务仍在使用旧版本，请重启智能家居系统服务后重试。':'无法读取门锁和总闸状态，请重试。')
   }).finally(()=>window.clearTimeout(timeout))
   return()=>{active=false;controller.abort();window.clearTimeout(timeout)}
  },[ready,attempt])

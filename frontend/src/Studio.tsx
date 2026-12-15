@@ -102,7 +102,7 @@ export function Studio({plan,types,selected,pick,room,setRoom,roomOptions,newRoo
  <div className="caption2">{panel===3?'模拟设备':'普通家具与门窗'} · {results.length}<small>点击或拖入</small></div>
  <div className="library">{results.map(t=><button key={t.id} title={'拖放或点击添加'+t.name} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',t.id)} onClick={()=>add(t.id,[1.5+plan.furniture.length%4*2,1.4+Math.floor(plan.furniture.length/4)%4*1.8])}><img draggable={false} src={thumbs[t.icon]||mark}/><b>{t.name}</b><small>{t.width} × {t.height} m</small></button>)}</div>{!results.length&&<p>没有匹配的物品，请换个名称。</p>}</>}</aside>
  return <div style={style as React.CSSProperties} inert={saving} className={'studio mode'+mode+(focus?' focus':'')}>
- <header><div className="brand"><img src={mark} alt=""/>栖居</div><span className="divider"/><b>我的家</b><small title="按墙体中心线计算">{faces.length===1?faces[0].area.toFixed(2)+' m²':faces.length?faces.length+' 个闭合区':'未闭合'}</small>
+ <header><div className="brand"><img src={mark} alt=""/>智能家居系统</div><span className="divider"/><b>我的家</b><small title="按墙体中心线计算">{faces.length===1?faces[0].area.toFixed(2)+' m²':faces.length?faces.length+' 个闭合区':'未闭合'}</small>
  <nav>{modes.map(([I,n],i)=><button key={n} aria-pressed={mode===i} onClick={()=>{view(i);if(active)open(0)}}><I/>{n}</button>)}</nav>
 
  <div className="right"><small>{dirty?'未保存':'版本 '+plan.version}</small>

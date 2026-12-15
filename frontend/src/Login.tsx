@@ -21,9 +21,9 @@ export function Login({signedIn}:{signedIn:(session:Session)=>void}){
   }finally{lock(false)}
  }
  return <div className="login"><div className="entry">
- <div className="welcomeArt"><img src={welcome} alt=""/><div className="brand"><img width="40" src={mark} alt=""/>栖居</div></div>
+ <div className="welcomeArt"><img src={welcome} alt=""/><div className="brand"><img width="40" src={mark} alt=""/>智能家居系统</div></div>
  <form onSubmit={e=>{e.preventDefault();login()}}>
- <h1>欢迎回家</h1><p>登录栖居，查看户型与设备状态</p>
+ <h1>欢迎回家</h1><p>登录智能家居系统，查看户型与设备状态</p>
  <label htmlFor="home-username">成员账号</label>
  <div className="passField"><input id="home-username" autoComplete="username" placeholder="请输入账号"
  value={username} required maxLength={40} disabled={busy} onChange={e=>{setUsername(e.target.value.trim());warn('')}}/></div>
