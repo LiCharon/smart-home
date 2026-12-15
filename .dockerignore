@@ -8,6 +8,7 @@ frontend/dist
 !backend/config/**
 !backend/requirements.txt
 !sql/**
+!model/两室一厅一厨一卫.json
 !launch.py
 **/__pycache__
 **/.env*

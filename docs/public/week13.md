@@ -7,7 +7,7 @@
 ## 先跑起来
 
 1. Windows 上准备 Python 和 Node.js（含 npm），浏览器用 Edge。开发机使用 Python 3.14、Node.js 24。首次安装依赖需要联网。
-2. 把 ZIP 完整解压到新文件夹。找到和 `frontend`、`backend` 同级的 `start.bat`，双击，保持窗口打开。下载时认准 `feature/week13-demo`，默认分支暂未合入本版。
+2. 把 ZIP 完整解压到新文件夹。找到和 `frontend`、`backend` 同级的 `start.bat`，双击，保持窗口打开。下载时认准 `feature/week13-demo`，这是历史练习版。要使用 42 件物品的新户型，请切换到 [main](https://github.com/LiCharon/smart-home/tree/main) 并按当前 README 启动。
 3. 看到服务启动完成后打开 [本机智能家居系统](http://127.0.0.1:8765/)，输入自己窗口中 `Local session password` 后面的家庭口令。口令每次默认重新生成，截图前请遮住。
 4. 想用 Git 的同学可用下面的命令代替下载和解压。仅试用无需 Git。
 

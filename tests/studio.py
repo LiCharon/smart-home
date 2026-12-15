@@ -37,7 +37,7 @@ def check():
         hit('载入演示家庭')
         page.get_by_role('switch').first.wait_for()
         initial = read_plan()
-        assert len(initial['furniture']) == 17
+        assert len(initial['furniture']) == 42
         hit('编辑布局')
         page.locator('canvas').wait_for()
         shot('editor')
@@ -52,8 +52,8 @@ def check():
         hit('设备')
         expect(page.get_by_title('拖放或点击添加窗帘', exact=True)).to_be_visible()
         page.locator('.areas summary').click()
-        area = page.locator('.areas button').first
-        expect(area).to_contain_text('85.00')
+        area = page.locator('.areas button').filter(has_text='15.77').first
+        expect(area).to_contain_text('15.77')
         area.hover()
         expect(page.locator('.map path[fill="#acd0ff"]')).to_have_count(1)
         page.locator('.areas summary').click()
@@ -64,7 +64,8 @@ def check():
         other.get_by_role('button', name='家具', exact=True).click()
         other.get_by_title('拖放或点击添加沙发', exact=True).click()
         hit('分屏')
-        click_point(2, 2)
+        lamp=next(o for o in initial['furniture'] if o['deviceId']=='lamp-01')
+        click_point(lamp['x'], lamp['y'])
         page.locator('.bubble [title="复制"]').click()
         page.get_by_label('名称',exact=True).fill('备用灯')
         page.get_by_label('宽度 m').fill('0.6')
@@ -76,7 +77,7 @@ def check():
             page.get_by_title('拖放或点击添加'+name,exact=True).click()
             page.locator('.bubble [title="旋转 90°"]').click()
         hit('选择')
-        click_point(3,0)
+        click_point(1.5,0)
         page.locator('button.banner').click()
         page.get_by_label('长度 m').fill('9')
         hit('应用长度')
@@ -92,12 +93,12 @@ def check():
         assert [(o['typeId'],o['rotation']) for o in (door,window)]==[('door',90),('window',90)]
         other.get_by_text('保存布局',exact=True).click()
         expect(other.get_by_role('alert')).to_contain_text('其他页面')
-        assert other.locator('.map g[data-id]').count()==18
+        assert other.locator('.map g[data-id]').count()==43
         assert read_plan()==saved
         other.close()
         page.reload()
         hit('平面图')
-        expect(page.locator('.map g[data-id]')).to_have_count(20)
+        expect(page.locator('.map g[data-id]')).to_have_count(45)
         hit('物品清单')
         page.get_by_placeholder('搜索物品名称').fill('备用灯')
         hit('定位编辑')

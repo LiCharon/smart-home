@@ -2,9 +2,7 @@
 
 **第一次接手**　[智能家居系统项目导读](docs/public/了解智能家居系统.md) 介绍技术选型、五层架构、代码入口和规则取舍。协作开发请先同步 [main 分支](https://github.com/LiCharon/smart-home/tree/main)，再按下方 Windows 步骤启动。全屋有人判断和高湿除湿的验证步骤见[用户手册](docs/public/用户手册.md)。
 
-**第 13 周组员试用**　[试用清单与演示步骤](docs/public/week13.md) · [下载本周 ZIP](https://github.com/LiCharon/smart-home/archive/refs/heads/feature/week13-demo.zip)
-
-复现第 13 周版本时使用 `feature/week13-demo` 分支。解压后双击 `start.bat`。首次演示从空白画布开始，依次建图、布放、控制和查询状态。需要浏览完整户型时，按清单另开一套演示库。
+**[下载 main 最新源码](https://github.com/LiCharon/smart-home/archive/refs/heads/main.zip)** · 默认演示为 42 件物品、14 台设备。
 
 智能家居系统用于单家庭场景的课程演示。用二维画布编辑户型，切换到三维查看同一套家具与模拟设备。支持设备历史、场景执行和根据环境读数自动调节。
 
@@ -13,19 +11,21 @@
 1. 准备 Python、Node.js 和 npm。开发机使用 Python 3.14、Node.js 24 和 Edge。首次安装需要联网。
 2. 在项目根目录双击 `start.bat`。脚本在项目内创建 Python 虚拟环境，安装依赖，构建前端并启动服务。保持窗口打开。
 3. 访问 [本机工作台](http://127.0.0.1:8765/)，从 `runtime/home.initial-accounts.json` 查看初始账号和密码。初始化时会创建 `admin`（管理员）、`member`（普通成员）和 `guest`（访客）。账号随数据库保存，已有登录会话最长保留 12 小时。
-4. 初次进入时直接画墙，或点击“载入演示家庭”。此按钮仅在从未保存过的库中载入 17 件物品的练习户型。仓库另有 [42 件物品的完整户型快照](model/两室一厅一厨一卫.json)，包含房间、墙体和原设备编号，不能直接用物品清单导入。用 Ctrl+C 停止服务。
+4. 初次进入时直接画墙，或点击“载入演示家庭”。管理员点击后会载入[两室一厅一厨一卫](model/两室一厅一厨一卫.json)，共 42 件物品、14 台绑定设备。保存过的家庭会保留原布局。用 Ctrl+C 停止服务。
 
-需要另一个空白环境时，在新的 PowerShell 窗口中执行以下命令，选一个未使用的数据库文件名。不同实例请使用独立浏览器配置或 InPrivate 窗口，避免登录 Cookie 相互覆盖。
+**更新后仍显示旧户型？** 已保存过的 17 件练习户型不会被覆盖。要试用新户型，在新的 PowerShell 窗口中执行以下命令，选一个未使用的数据库文件名。不同实例请使用独立浏览器配置或 InPrivate 窗口，避免登录 Cookie 相互覆盖。
 
 ```powershell
-$env:HOME_DB = 'runtime/blank.sqlite'
+$env:HOME_DB = 'runtime/demo42.sqlite'
 $env:HOME_PORT = '8766'
 .\start.bat
 ```
 
+浏览器打开 [新实例](http://127.0.0.1:8766/)，用 `runtime/demo42.initial-accounts.json` 中的管理员账号登录，点击“载入演示家庭”。
+
 默认文件为 `runtime/home.sqlite`。启动脚本默认启用演示数据和故障模拟，可设 `HOME_DEMO=0` 隐藏。仅限本机教学使用，勿直接开放公网。
 
-自定义数据库的初始账号 JSON 位于数据库同目录，例如 `blank.initial-accounts.json`。该文件记录初始密码。之后在“成员管理”重置的密码以数据库为准。
+自定义数据库的初始账号 JSON 位于数据库同目录，例如 `demo42.initial-accounts.json`。该文件记录初始密码。之后在“成员管理”重置的密码以数据库为准。
 
 已有 E1 布局时，可在旧服务关闭后把 SQLite 文件复制到新项目，或用 `HOME_DB` 指向已有文件的副本。启动会保留布局与历史并清除共享口令会话。管理员在“成员管理”维护独立账号，在“家庭配置”编辑模板名称、默认尺寸和已有场景参数。
 
@@ -61,6 +61,10 @@ python tests/members.py
 1. 在空白平面图上画墙，摆放家具和一盏灯。
 2. 保存并刷新，检查位置和设备绑定是否保留。
 3. 点击开灯，等待模拟设备确认，再显示状态和更新时间。
+
+## 历史版本
+
+如需复现第 13 周的 17 件练习户型，查看[当周试用清单](docs/public/week13.md)。
 
 ## 小组协作
 
