@@ -382,3 +382,27 @@ def test_new_appliances_in_balcony(client):
             return
         time.sleep(.05)
     pytest.fail('新增智能设备开机未确认')
+
+
+def test_bathroom_controls(client):
+    assert client.post('/api/rooms',json={'id':'bath','name':'卫生间'}).is_success
+    controls={'water-heater':('temperature',50),'bath-heater':('mode','换气'),
+              'exhaust':('fan','高速'),'smart-toilet':('mode','座圈加热'),
+              'towel-warmer':('power',True),'mirror-light':('brightness',60)}
+    plan={'baseVersion':0,'walls':[],'furniture':[
+        dict(id=k,typeId=k,roomId='bath',x=i+1,y=2) for i,k in enumerate(controls)]}
+    items=client.put('/api/floor-plan',json=plan).json()['furniture']
+    for item in items:
+        key=item['typeId']
+        cap,value=controls[key]
+        url=f"/api/devices/{item['deviceId']}/commands"
+        if key=='water-heater':
+            assert client.post(url,json=dict(requestId='bad-temp',capability=cap,value=66)).status_code==422
+        assert client.post(url,json=dict(requestId=key,capability=cap,value=value)).status_code==202
+    deadline=time.monotonic()+4
+    while time.monotonic()<deadline:
+        devices=client.get('/api/devices').json()['devices']
+        if len(devices)==6 and all(d['state'][controls[d['furnitureId']][0]]==controls[d['furnitureId']][1] for d in devices):
+            return
+        time.sleep(.05)
+    pytest.fail('卫浴设备调节未确认')

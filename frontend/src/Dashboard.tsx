@@ -10,7 +10,7 @@ const Viewer=lazy(()=>import('./Viewer'))
 const sceneStyle:Record<string,[typeof House,string]>={
  home:[House,'迎宾照明'],away:[DoorOpen,'节能'],evening:[Sunset,'19:00–20:00'],sleep:[Moon,'低亮暖光']
 }
-const symbols:Record<string,typeof House>={washer:WashingMachine,purifier:Wind,'smart-tv':Tv,lamp:Lightbulb,ac:AirVent,curtain:PanelsTopLeft,sensor:Thermometer,fridge:Refrigerator,humidifier:Droplet,dehumidifier:Droplets}
+const symbols:Record<string,typeof House>={'water-heater':Thermometer,'bath-heater':AirVent,exhaust:Wind,'smart-toilet':Droplets,'towel-warmer':Thermometer,washer:WashingMachine,purifier:Wind,'smart-tv':Tv,lamp:Lightbulb,ac:AirVent,curtain:PanelsTopLeft,sensor:Thermometer,fridge:Refrigerator,humidifier:Droplet,dehumidifier:Droplets}
 const keyOf=(d:Device)=>d.furnitureId||d.id
 
 function Readings({open,admin}:{open:()=>void,admin:boolean}){

@@ -1,3 +1,5 @@
+import {Bathroom} from './Bathroom'
+import {bathroomIcons} from './pics'
 import {B,ObjectModel} from './Models'
 import {Dehumidifier,Desk,DiningTable,Humidifier,Refrigerator,ShoeCabinet,Toilet,Wardrobe} from './Furnishings'
 export function Product({kind,state={}}:{kind:string,state?:Record<string,string|number|boolean>}){
@@ -102,5 +104,6 @@ if(kind==='counter')return <>
  if(kind==='curtain')return <>{[-1,1].map(m=>{const span=.9*(1-Number(state.opening??52)*.009);return <group key={m}>{Array.from({length:8},(_,i)=><B key={i} p={[m*(.9-span*(i+.5)/8),1.28,i%2*.034]} s={[span/8+.008,2.55,.09]} c={i%2?'#cbb9ab':'#ad998c'}/>)}</group>})}<B p={[0,2.58,0]} s={[1.8,.05,.05]} c="#715a4c"/></>
  if(kind==='sensor')return <><B p={[0,.6,0]} s={[.36,.36,.14]} r={.055} c="#eee"/><B p={[0,.62,.078]} s={[.24,.12,.02]} c="#587570"/></>
  if(kind==='seat')return <group scale={[.6,.78,.57]}><Product kind="chair"/></group>
+ if(bathroomIcons.has(kind))return <Bathroom kind={kind} powered={state.power===true} brightness={Number(state.brightness??80)} colorTemp={Number(state.colorTemp??3600)}/>
  return <ObjectModel id={kind==='lamp'?'light':kind} dev={{light:{on:!!state.power,value:Number(state.brightness??80)},ac:{on:!!state.power}}}/>
 }

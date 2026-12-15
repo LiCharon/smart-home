@@ -4,7 +4,7 @@ import {useState,useEffect} from 'react'
 import {lazy,Suspense,useMemo,type ReactNode} from 'react'
 import {Box,Columns2,PanelLeftClose,X,ChevronRight,Search,Undo2,Redo2,RotateCw,Copy,Trash2,MousePointer2,PencilRuler,Armchair,Lightbulb,Layers,Save,Maximize2,Minimize2,PictureInPicture2,LayoutGrid,Blend,Ruler,Tags,LogOut,Download} from 'lucide-react'
 import {Board} from './Plan'
-import {thumbs} from './pics'
+import {thumbs,bathroomIcons} from './pics'
 import {regions,resizeWall} from './geometry'
 import {createItem,id,useHome,summary,report,download,type Item,type Plan,type Template,type Point} from './model'
 import './studio.css'
@@ -19,6 +19,7 @@ type Props={
  saving:boolean;close:()=>void;cancel:()=>void;inventory:()=>void;manage:()=>void;undo?:()=>void;redo?:()=>void;demo?:()=>void
 }
 export function Studio({plan,types,selected,pick,room,setRoom,roomOptions,newRoom,change,dirty,save,saving,close,cancel,inventory,manage,undo,redo,demo}:Props){
+ const [bathOnly,filterBath]=useState(false)
  const [addingRoom,showRooms]=useState(false)
  const [creatingRoom,creating]=useState(false)
  async function chooseRoom(name:string){
@@ -64,7 +65,7 @@ export function Studio({plan,types,selected,pick,room,setRoom,roomOptions,newRoo
  const tools=item&&<div className="tools"><button title="旋转 90°" onClick={()=>patch({rotation:(item.rotation+90)%360})}><RotateCw/></button><button title="复制" onClick={()=>add(item.typeId,undefined,item)}><Copy/></button><button title="删除" className="red" onClick={remove}><Trash2/></button></div>
  const common={types,selected,select}
  const image=(o:Item)=>thumbs[types.find(t=>t.id===o.typeId)?.icon||'']||mark
- const results=types.filter(t=>!!t.deviceType===(panel===3)&&t.name.includes(q.trim()))
+ const results=types.filter(t=>!!t.deviceType===(panel===3)&&(!bathOnly||bathroomIcons.has(t.icon))&&t.name.includes(q.trim()))
  const drawer=<aside><div className="heading"><h2>{selected?'编辑属性':panel===4?'物品清单':panel===3?'智能设备':'家具库'}</h2><button title={selected?'返回':'收起面板'} onClick={()=>selected?pick(''):rail(0)}>{selected?<X/>:<PanelLeftClose/>}</button></div>
  {item?<><div className="product"><img src={image(item)}/></div> <label>名称<input value={item.name} onChange={e=>patch({name:e.target.value})}/></label>
  <label>类别<select value={item.typeId} onChange={e=>{
@@ -94,6 +95,10 @@ export function Studio({plan,types,selected,pick,room,setRoom,roomOptions,newRoo
   </form>
  </fieldset>}
  <div className="search"><Search/><input value={q} placeholder={panel===3?'搜索设备':'搜索家具'} onChange={e=>query(e.target.value)}/></div>
+ <div className="bathFilter">
+  <button aria-pressed={!bathOnly} onClick={()=>filterBath(false)}>全部</button>
+  <button aria-pressed={bathOnly} onClick={()=>filterBath(true)}>卫浴</button>
+ </div>
  <div className="caption2">{panel===3?'模拟设备':'普通家具与门窗'} · {results.length}<small>点击或拖入</small></div>
  <div className="library">{results.map(t=><button key={t.id} title={'拖放或点击添加'+t.name} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',t.id)} onClick={()=>add(t.id,[1.5+plan.furniture.length%4*2,1.4+Math.floor(plan.furniture.length/4)%4*1.8])}><img draggable={false} src={thumbs[t.icon]||mark}/><b>{t.name}</b><small>{t.width} × {t.height} m</small></button>)}</div>{!results.length&&<p>没有匹配的物品，请换个名称。</p>}</>}</aside>
  return <div style={style as React.CSSProperties} inert={saving} className={'studio mode'+mode+(focus?' focus':'')}>

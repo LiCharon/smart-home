@@ -212,6 +212,8 @@ aside{width:var(--lib);container-type:inline-size}
 .roomPicker form{grid-column:1/-1;display:flex;gap:5px;margin:0}
 .roomPicker form button{padding:6px 10px;white-space:nowrap}
 .roomPicker input{min-width:0;flex:1;border:1px solid var(--edge);border-radius:6px;padding:5px}
+.bathFilter{display:flex;gap:4px;margin-bottom:10px}
+.bathFilter button{flex:1;padding:6px;font-size:13px}
 .roomChoice{display:flex;gap:4px;margin-top:8px}
 
 .roomChoice button{white-space:nowrap}

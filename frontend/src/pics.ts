@@ -52,7 +52,20 @@ import thumbsWasher from './thumbs/washer.png'
 import thumbsPurifier from './thumbs/purifier.png'
 import thumbsSmartTV from './thumbs/smart-tv.png'
 import thumbsFloorLamp from './thumbs/floor-lamp.png'
+import thumbsShowerStall from './thumbs/shower-stall.png'
+import thumbsShower from './thumbs/shower.png'
+import thumbsBathCabinet from './thumbs/bath-cabinet.png'
+import thumbsHamper from './thumbs/hamper.png'
+import thumbsBathMat from './thumbs/bath-mat.png'
+import thumbsPaperHolder from './thumbs/paper-holder.png'
+import thumbsWaterHeater from './thumbs/water-heater.png'
+import thumbsBathHeater from './thumbs/bath-heater.png'
+import thumbsExhaust from './thumbs/exhaust.png'
+import thumbsTowelWarmer from './thumbs/towel-warmer.png'
+import thumbsSmartToilet from './thumbs/smart-toilet.png'
+import thumbsMirrorLight from './thumbs/mirror-light.png'
 export const thumbs:Record<string,string>={
+ 'shower-stall':thumbsShowerStall,'shower':thumbsShower,'bath-cabinet':thumbsBathCabinet,'hamper':thumbsHamper,'bath-mat':thumbsBathMat,'paper-holder':thumbsPaperHolder,'water-heater':thumbsWaterHeater,'bath-heater':thumbsBathHeater,'exhaust':thumbsExhaust,'towel-warmer':thumbsTowelWarmer,'smart-toilet':thumbsSmartToilet,'mirror-light':thumbsMirrorLight,
  'nightstand':thumbsNightstand,'bookcase':thumbsBookcase,'bench':thumbsBench,'rug':thumbsRug,'washer':thumbsWasher,'purifier':thumbsPurifier,'smart-tv':thumbsSmartTV,'floor-lamp':thumbsFloorLamp,
  humidifier:thumbshumidifier,dehumidifier:thumbsdehumidifier,toilet:thumbsToilet, fridge:thumbsFridge, 'dining-table':thumbsDiningTable, wardrobe:thumbsWardrobe, desk:thumbsDesk, 'shoe-cabinet':thumbsShoeCabinet,
  window,door,vanity:thumbsvanity,tub:thumbstub,counter:thumbscounter,sofa:thumbssofa,chair:thumbschair,table:thumbstable,plant:thumbsplant,seat:thumbsseat,bed:thumbsbed,tv:thumbstv,lamp:thumbslamp,ac:thumbsac,curtain:thumbscurtain,sensor:thumbssensor}
@@ -64,11 +77,26 @@ import topWasher from './top/washer.png'
 import topPurifier from './top/purifier.png'
 import topSmartTV from './top/smart-tv.png'
 import topFloorLamp from './top/floor-lamp.png'
+import topShowerStall from './top/shower-stall.png'
+import topShower from './top/shower.png'
+import topBathCabinet from './top/bath-cabinet.png'
+import topHamper from './top/hamper.png'
+import topBathMat from './top/bath-mat.png'
+import topPaperHolder from './top/paper-holder.png'
+import topWaterHeater from './top/water-heater.png'
+import topBathHeater from './top/bath-heater.png'
+import topExhaust from './top/exhaust.png'
+import topTowelWarmer from './top/towel-warmer.png'
+import topSmartToilet from './top/smart-toilet.png'
+import topMirrorLight from './top/mirror-light.png'
 export const top:Record<string,string>={
+ 'shower-stall':topShowerStall,'shower':topShower,'bath-cabinet':topBathCabinet,'hamper':topHamper,'bath-mat':topBathMat,'paper-holder':topPaperHolder,'water-heater':topWaterHeater,'bath-heater':topBathHeater,'exhaust':topExhaust,'towel-warmer':topTowelWarmer,'smart-toilet':topSmartToilet,'mirror-light':topMirrorLight,
  'nightstand':topNightstand,'bookcase':topBookcase,'bench':topBench,'rug':topRug,'washer':topWasher,'purifier':topPurifier,'smart-tv':topSmartTV,'floor-lamp':topFloorLamp,
  humidifier:tophumidifier,dehumidifier:topdehumidifier,toilet:topToilet, fridge:topFridge, 'dining-table':topDiningTable, wardrobe:topWardrobe, desk:topDesk, 'shoe-cabinet':topShoeCabinet,
  window,door,vanity:topvanity,tub:toptub,counter:topcounter,sofa:topsofa,chair:topchair,table:toptable,plant:topplant,seat:topseat,bed:topbed,tv:toptv,lamp:toplamp,ac:topac,curtain:topcurtain,sensor:topsensor}
+export const bathroomIcons=new Set(['tub','vanity','toilet','washer','shower-stall','shower','bath-cabinet','hamper','bath-mat','paper-holder','water-heater','bath-heater','exhaust','towel-warmer','smart-toilet','mirror-light'])
 export const sizes:Record<string,[number,number]>={
+ 'shower-stall':[0.95,0.95],'shower':[0.32,0.42],'bath-cabinet':[0.56,0.38],'hamper':[0.46,0.35],'bath-mat':[0.75,0.48],'paper-holder':[0.22,0.15],'water-heater':[0.84,0.44],'bath-heater':[0.6,0.3],'exhaust':[0.32,0.14],'towel-warmer':[0.6,0.16],'smart-toilet':[0.52,0.76],'mirror-light':[0.76,0.12],
  'nightstand':[0.48,0.42],'bookcase':[1.1,0.34],'bench':[0.92,0.4],'rug':[2.2,1.5],'washer':[0.6,0.62],'purifier':[0.36,0.36],'smart-tv':[1.4,0.32],'floor-lamp':[0.4,0.4],
  humidifier:[.28,.28],dehumidifier:[.40,.30],
  toilet:[.72,1.10],fridge:[.70,.72],'dining-table':[1.15,.72],wardrobe:[1.60,.60],desk:[1.10,.52],'shoe-cabinet':[.90,.32],
