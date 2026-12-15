@@ -1,0 +1,88 @@
+body:has(.scenePage){background:linear-gradient(145deg,#e2efff,#f3f7ff 65%);min-height:100dvh}
+.scenePage{display:grid;grid-template-columns:minmax(0,1fr) minmax(395px,34%);gap:22px;max-width:1510px;margin:auto;padding:24px 4.6vw;color:#183351;--edge:#dce6f3}
+.scenePage .row,.scenePage .result{display:flex;align-items:center;justify-content:space-between}
+.scenePage small,.scenePage p{color:#5c7090;font-size:13px}
+.scenePage h1{font-size:26px;margin:0}
+.scenePage h2{display:flex;gap:8px;align-items:center;margin:0;font-size:18px}
+.scenePage h2 svg,.automation label svg{width:20px;color:#2584fa}
+.scenePage section{border-radius:21px;background:white;padding:20px 22px;box-shadow:0 6px 28px #274f8d08}
+.scenePage button:focus-visible,.scenePage select:focus-visible{outline:3px solid #368afa;outline-offset:2px}
+.launchers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:15px 0 20px}
+.launchers button{position:relative;display:flex;flex-direction:column;align-items:start;justify-content:center;gap:4px;overflow:hidden;border-radius:18px;padding:16px 18px;border:1px solid #fff9}
+.launchers button.home{color:#734028;background:linear-gradient(125deg,#ffecd1,#ffd8a1)}
+.launchers button.away{color:#23527b;background:linear-gradient(125deg,#d7efff,#acd8ff)}
+.launchers button.sleep{color:#4b4687;background:linear-gradient(125deg,#eeeaff,#c6bdfd)}
+.launchers button:hover:not(:disabled){box-shadow:0 5px 18px #2657991c;filter:saturate(1.15)}
+.launchers button:disabled{opacity:.72}
+.launchers b{font-size:21px}
+.launchers small{font-size:12px;color:inherit}
+.launchers button i{margin-top:10px;border-radius:50%;display:grid;place-items:center;background:#fffc;width:28px;height:28px}
+.launchers i svg{width:13px;fill:currentColor}
+.launchers .landscape{position:absolute;bottom:0;right:0;width:54%;height:auto}
+.launchers button>:not(.landscape){position:relative}
+.records{min-height:356px}
+.records select{max-width:65%;font-size:13px;padding:8px;color:#435d80}
+.noRuns{text-align:center;padding:62px 0 38px}
+.noRuns svg{display:block;margin:0 auto 14px;width:45px;height:45px;color:#8dbdf8}
+.progressLine,.basis,.draftNotice{display:flex;align-items:center;gap:12px}
+.progressLine{margin:20px 0 14px}
+.progressLine progress{min-width:0;flex:1;appearance:none;height:7px;border:0}
+.progressLine progress::-webkit-progress-bar{background:#e8effa;border-radius:8px}
+.progressLine progress::-webkit-progress-value{background:#318aff;border-radius:8px}
+.scenePage .success{color:#117961}
+.scenePage .failed,.scenePage .timeout,.scenePage .interrupted{color:#b4392b}
+.scenePage .skipped,.scenePage .partial{color:#a3530a}
+.scenePage .pending{color:#396ab3}
+.basis{align-items:flex-start;color:#345b8d;line-height:1.65;background:#eff6ff;padding:12px 14px;border-radius:12px;font-size:13px}
+.basis svg{flex:none;color:#2584fa;width:17px;height:21px}
+.steps{margin-top:6px}
+.scenePage .result{padding:10px 0;border-bottom:1px solid #edf2fa;gap:10px}
+.result:last-child{border-bottom:0}
+.result i{flex:none;display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#eff4fb;font:600 12px sans-serif}
+.result.success i{background:#e0f7ef}
+.result i svg{width:14px}
+.result b{color:#29445f;font-weight:500;overflow-wrap:anywhere}
+.result span{margin-left:auto;text-align:right;max-width:54%;font-size:13px;flex-shrink:0}
+.latestRun{margin-top:8px;font-size:13px}
+.environment{min-width:0}
+.scenePage form{padding:0;border-radius:0;box-shadow:none;width:100%}
+.scenePage fieldset{border:0;min-width:0;padding:0;margin:0}
+.scenePage .examples,.samples,.luxBands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.examples{margin:16px 0 13px}
+.scenePage .examples button{padding:8px 0;background:#f1f6ff;border:0;color:#325f98;font-size:13px;margin:0}
+.scenePage .examples button:hover{background:#deecff}
+.presence{display:flex;align-items:center;gap:6px;margin:10px 0 14px}
+.presence b{font-weight:500;margin-right:8px}
+.scenePage .presence button{flex:1;margin:0;padding:6px;font-size:13px}
+.scenePage .presence button[aria-pressed=true]{color:white;background:#247bf1;border-color:transparent}
+.automation .dryRule{color:#315886;background:#f1f6ff;border-radius:10px;padding:7px 10px}
+.scenePage label{margin:0;gap:8px}
+.scenePage form select{width:auto;padding:5px 12px}
+.scenePage input[type=checkbox]{margin:0;cursor:pointer;appearance:none;position:relative;width:39px;height:22px;border:none;border-radius:20px;padding:0;background:#b1c1d7}
+.scenePage input[type=checkbox]:before{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;content:"";background:white}
+.scenePage input[type=checkbox]:checked{background:#2786fb}
+.scenePage input[type=checkbox]:checked:before{left:20px}
+.scenePage input:disabled{opacity:.6;cursor:default}
+.samples{grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.samples label{display:grid;grid-template-columns:1fr auto;gap:2px 4px;padding:9px 13px;background:#f6f9ff;border:1px solid #eaf0fc;border-radius:13px;font-size:13px;color:#4c6584}
+.samples label:focus-within{border-color:#298aff}
+.samples span{grid-column:1/-1;display:flex;gap:6px;align-items:center}
+.samples svg{width:15px;height:15px;color:#3488ed}
+.samples input{margin:0;padding:0;border:none;background:transparent;font-size:21px;font-weight:600;color:#1b385a;outline:none;width:100%}
+.scenePage form .primary{margin-top:14px;background:#2385fa;border:0;padding:11px}
+.scenePage form .primary:hover{background:#116fe2}
+.draftNotice{font-size:12px;color:#9f5105;justify-content:space-between;margin-top:10px}
+.draftNotice button{width:auto;padding:3px 7px;margin:0;font-size:12px}
+.automation{margin-top:17px}
+.automation label{justify-content:start;font-size:18px;font-weight:bold}
+.automation input{margin-left:auto!important}
+.automation p{margin:10px 0;line-height:1.55}
+.luxBands span{text-align:center;background:#eff5ff;padding:8px 2px;color:#516b8a;font-size:12px;border-radius:10px}
+.luxBands b{display:block;color:#28466b;font-size:14px;margin-top:4px}
+.luxBands span:first-child{background:#fff4dc}
+.luxBands span:last-child{background:#e6f8f4}
+.luxBands span[aria-current=true]{box-shadow:inset 0 0 0 2px #358afa}
+.automation .autoReason{margin-bottom:0}
+.held{font-size:13px;color:#9f5105;margin-top:6px}
+@media(max-width:1200px){.scenePage{padding-inline:20px;gap:16px}.launchers button{padding-inline:12px}.launchers .landscape{width:48%}}
+@media(max-width:1000px){.scenePage{grid-template-columns:1fr}}

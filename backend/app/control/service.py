@@ -1,0 +1,58 @@
+import asyncio
+from ..data import equipment
+from ..data.db import db, now, dump, emit, require, config
+from ..devices.simulator import execute
+
+tasks=set()
+
+
+def launch(work):
+    task=asyncio.create_task(work)
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
+    return task
+
+
+def report(c,did,changes):
+    equipment.record_state(c,did,changes)
+    emit(c,'state.updated',did)
+
+
+def submit(did,cap,value,rid,source='manual'):
+    with db() as c:
+        old=equipment.command(c,rid)
+        if old:
+            require((old['device'],old['capability'],old['value'])==(did,cap,dump(value)),
+                    '请求编号已用于其他命令',409)
+            return dict(old),None
+        d=next((d for d in equipment.devices(c) if d['id']==did),None)
+        require(d,'设备不存在',404)
+        rule=config()['capabilities'][d['type']].get(cap)
+        valid=type(rule)==bool and type(value)==bool
+        if isinstance(rule,list):
+            valid=(type(value)==int and rule[0]<=value<=rule[1]) if type(rule[0])==int else value in rule
+        require(valid,'能力只读、未知或参数越界')
+        require(not d['sync'] and not equipment.has_pending_command(c,did),'设备执行中或等待同步',409)
+        if source=='manual':
+            equipment.set_hold(c,did,now()+config()['automation']['holdSeconds'])
+        else:
+            require(d['hold']<=now(),'手动接管中',409)
+        equipment.insert_command(c,rid,did,cap,value,source)
+        emit(c,'command.updated',rid)
+    return dict(id=rid,status='pending'),launch(finish(did,cap,value,rid,d['fault']))
+
+
+async def finish(did,cap,value,rid,fault):
+    status,reason=await execute(fault)
+    with db() as c:
+        if status=='success':
+            report(c,did,{cap:value})
+        elif status=='timeout':
+            equipment.mark_unsynced(c,did)
+        equipment.finish_command(c,rid,status,reason)
+        emit(c,'command.updated',rid)
+    if status=='timeout':
+        await asyncio.sleep(1)
+        with db() as c:
+            report(c,did,{})
+    return status,reason

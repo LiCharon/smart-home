@@ -1,0 +1,90 @@
+"""Check the home dashboard using only a disposable family."""
+import tempfile
+from browser import server, sync_playwright, root, expect
+
+
+def check():
+    with tempfile.TemporaryDirectory() as folder, server(folder) as (url, password), sync_playwright() as pw:
+        browser = pw.chromium.launch(channel='msedge')
+        page = browser.new_page(viewport={'width':1366, 'height':768})
+        page.set_default_timeout(10000)
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+
+        def hit(name):
+            page.get_by_role('button', name=name, exact=True).first.click()
+
+        def screenshot(name):
+            page.locator('.spaceView .pin').first.wait_for(timeout=20000)
+            page.wait_for_timeout(650)
+            page.screenshot(path=str(root/'runtime'/('home-'+name+'.png')))
+
+        page.goto(url)
+        page.locator('input').first.fill(password)
+        hit('进入我的家')
+        hit('载入演示家庭')
+        expect(page.locator('.appliance')).to_have_count(9)
+        screenshot('default')
+        hit('厨房')
+        expect(page.locator('.controls')).to_contain_text('还没有设备')
+        hit('主卧')
+        expect(page.locator('.appliance')).to_have_count(3)
+        expect(page.locator('.quick')).to_contain_text('主卧吊灯')
+        page.locator('.pin[data-item="furniture-01"]').click()
+        expect(page.locator('.quick')).to_contain_text('客厅灯')
+        hit('全屋')
+        lamp=page.get_by_role('switch', name='客厅灯开关', exact=True)
+        lamp.click()
+        expect(lamp).to_have_attribute('aria-checked','true')
+        expect(page.locator('.lit')).to_contain_text('1 盏灯')
+        hit('增加brightness')
+        expect(page.locator('.adjust')).to_contain_text('85%')
+        hit('控制与历史')
+        expect(page.locator('aside h2').last).to_have_text('客厅灯')
+        expect(page.get_by_role('slider',name='亮度')).to_have_value('85')
+        page.locator('label select').first.select_option('reject')
+        expect(page.locator('label select').first).to_have_value('reject')
+        hit('家庭首页')
+        lamp.click()
+        expect(page.locator('.appliance.chosen')).to_contain_text('失败')
+        expect(lamp).to_have_attribute('aria-checked','true')
+        hit('控制与历史')
+        page.locator('label select').first.select_option('timeout')
+        expect(page.locator('label select').first).to_have_value('timeout')
+        hit('家庭首页')
+        lamp.click()
+        expect(page.locator('.quick')).to_contain_text('待同步')
+        expect(lamp).to_have_attribute('aria-checked','true')
+        expect(lamp).to_be_enabled()
+        hit('控制与历史')
+        page.locator('label select').first.select_option('normal')
+        expect(page.locator('label select').first).to_have_value('normal')
+        hit('家庭首页')
+        hit('减少brightness')
+        expect(page.locator('.adjust')).to_contain_text('80%')
+        hit('场景与环境')
+        hit('提交环境读数')
+        page.get_by_text('最近采样',exact=False).wait_for()
+        hit('家庭首页')
+        expect(page.locator('.readings')).to_contain_text('32 °C')
+        screenshot('sample')
+        hit('睡眠')
+        page.locator('.result').first.wait_for()
+        expect(page.locator('.scenePage select').first.locator('option:checked')).to_contain_text('睡眠')
+        page.get_by_text('成功 · 设备确认',exact=True).first.wait_for()
+        hit('家庭首页')
+        page.set_viewport_size({'width':1600,'height':900})
+        screenshot('scenes')
+        hit('场景与环境')
+        page.get_by_label('读数有效').uncheck()
+        hit('提交环境读数')
+        page.wait_for_function("async()=>!(await (await fetch('/api/devices')).json()).environment.online")
+        hit('家庭首页')
+        expect(page.locator('.readings')).to_contain_text('读数无效')
+        assert not errors,errors
+        browser.close()
+        print('PASS home, rooms, power, brightness, history, rejection, timeout, valid/invalid readings, sleep')
+
+
+if __name__=='__main__':
+    check()

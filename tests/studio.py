@@ -1,0 +1,102 @@
+"""Exercise the integrated editor against an isolated server and temporary database."""
+import tempfile
+from browser import server, sync_playwright, root, expect
+
+
+def check():
+    with tempfile.TemporaryDirectory() as folder, server(folder) as (url, password), sync_playwright() as pw:
+        browser = pw.chromium.launch(channel='msedge')
+        context = browser.new_context(viewport={'width': 1366, 'height': 768})
+        page = context.new_page()
+        page.set_default_timeout(8000)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+
+        def hit(name):
+            page.get_by_role('button', name=name, exact=True).first.click()
+
+        def shot(name):
+            page.wait_for_timeout(550)
+            page.screenshot(path=str(root/'runtime'/('studio-'+name+'.png')))
+
+        def click_point(x, y):
+            point = page.locator('.map').evaluate("""(el,[x,y])=>{
+              const pt=new DOMPoint(x,y).matrixTransform(el.getScreenCTM())
+              return [pt.x,pt.y]
+            }""", [x,y])
+            page.mouse.click(*point)
+
+        def read_plan():
+            return page.request.get(url+'/api/floor-plan').json()
+
+        page.goto(url)
+        page.locator('input').first.fill(password)
+        hit('进入我的家')
+        page.locator('.map').wait_for()
+        shot('empty')
+        hit('载入演示家庭')
+        page.get_by_role('switch').first.wait_for()
+        initial = read_plan()
+        assert len(initial['furniture']) == 17
+        hit('编辑布局')
+        page.locator('canvas').wait_for()
+        shot('editor')
+        page.locator('.areas summary').click()
+        area = page.locator('.areas button').first
+        expect(area).to_contain_text('85.00')
+        area.hover()
+        expect(page.locator('.map path[fill="#acd0ff"]')).to_have_count(1)
+        page.locator('.areas summary').click()
+        other = context.new_page()
+        other.set_default_timeout(7000)
+        other.goto(url)
+        other.get_by_text('编辑布局', exact=True).click()
+        other.get_by_role('button', name='家具', exact=True).click()
+        other.get_by_title('拖放或点击添加沙发', exact=True).click()
+        hit('分屏')
+        click_point(2, 2)
+        page.locator('.bubble [title="复制"]').click()
+        page.get_by_label('名称',exact=True).fill('备用灯')
+        page.get_by_label('宽度 m').fill('0.6')
+        page.get_by_label('进深 m').fill('0.5')
+        shot('split')
+        hit('平面图')
+        for name in ['单开门','窗户']:
+            hit('家具')
+            page.get_by_title('拖放或点击添加'+name,exact=True).click()
+            page.locator('.bubble [title="旋转 90°"]').click()
+        hit('选择')
+        click_point(3,0)
+        page.locator('button.banner').click()
+        page.get_by_label('长度 m').fill('9')
+        hit('应用长度')
+        assert read_plan() == initial
+        hit('保存布局')
+        page.get_by_text('编辑布局', exact=True).wait_for()
+        saved = read_plan()
+        assert saved['walls'][0]['end']==[9,0]
+        assert saved['furniture'][0]['deviceId']=='lamp-01'
+        copy,door,window = saved['furniture'][-3:]
+        assert copy['deviceId'] and copy['deviceId']!='lamp-01'
+        assert (copy['width'],copy['height'])==(.6,.5)
+        assert [(o['typeId'],o['rotation']) for o in (door,window)]==[('door',90),('window',90)]
+        other.get_by_text('保存布局',exact=True).click()
+        expect(other.get_by_role('alert')).to_contain_text('其他页面')
+        assert other.locator('.map g[data-id]').count()==18
+        assert read_plan()==saved
+        other.close()
+        page.reload()
+        hit('平面图')
+        expect(page.locator('.map g[data-id]')).to_have_count(20)
+        hit('物品清单')
+        page.get_by_placeholder('搜索物品名称').fill('备用灯')
+        hit('定位编辑')
+        expect(page.get_by_label('宽度 m')).to_have_value('0.6')
+        expect(page.get_by_label('进深 m')).to_have_value('0.5')
+        assert not errors,errors
+        print('PASS demo edit, split, clone, dimensions, door/window, wall, conflict, reload, inventory')
+        browser.close()
+
+
+if __name__ == '__main__':
+    check()
