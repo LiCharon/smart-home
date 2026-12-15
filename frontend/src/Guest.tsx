@@ -21,7 +21,7 @@ export function Guest({member,exit}:{member:Member,exit:()=>void}){
   return()=>{active=false;window.clearInterval(timer)}
  },[])
  return <>
-  <header><div className="brand"><img width="36" src={mark} alt=""/>栖居</div>
+  <header><div className="brand"><img width="36" src={mark} alt=""/>智能家居系统</div>
    <div className="row"><small>{member.username} · 访客</small><button aria-label="退出登录" onClick={exit}><LogOut/></button></div>
   </header>
   <main className="adminPage">

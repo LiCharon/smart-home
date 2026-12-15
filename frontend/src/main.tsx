@@ -63,9 +63,12 @@ function Home({demo,member,exit,onRevoked}:{demo:boolean,member:Member,exit:()=>
   if(!dirty||confirm('放弃当前草稿并重新加载服务器布局？'))api<Plan>('floor-plan').then(load).catch(report)
  }
  function begin(){go(0);editing(true);pick('')}
- async function newRoom(){
-  const name=prompt('新房间名称')
-  if(name){const r=await api<Room>('rooms','POST',{id:id(),name});setRooms([...rooms,r]);setRoom(r.id)}
+ async function newRoom(name:string){
+  const existing=rooms.find(r=>r.name===name)
+  if(existing){setRoom(existing.id);return}
+  const added=await api<Room>('rooms','POST',{id:id(),name})
+  setRooms(previous=>[...previous,added])
+  setRoom(added.id)
  }
  if(!cfg)return <p>正在加载家庭数据…</p>
  const types=cfg.furniture
@@ -82,7 +85,7 @@ function Home({demo,member,exit,onRevoked}:{demo:boolean,member:Member,exit:()=>
   undo={past.length?()=>{set(past.at(-1)!);undo(past.slice(0,-1));redo([...future,plan]);pick('')}:undefined}
   redo={future.length?()=>{set(future.at(-1)!);redo(future.slice(0,-1));undo([...past,plan]);pick('')}:undefined}
   demo={!plan.version&&!dirty&&demo?()=>api<Plan>('demo','POST').then(load).catch(report):undefined}/>
- return <><header className="homeHeader"><div className="brand"><img width="36" src={mark} alt=""/>栖居</div>
+ return <><header className="homeHeader"><div className="brand"><img width="36" src={mark} alt=""/>智能家居系统</div>
  <nav>{!edit&&<button aria-pressed={page===home} onClick={()=>go(home)}>家庭首页</button>}{pages.map((name,i)=><button key={name} aria-pressed={page===i} onClick={()=>{if(edit&&i===1)go(0);else if(i===3)scenes();else go(i)}}>{name}</button>)}
  <button aria-pressed={page===controls} onClick={()=>go(controls)}>门锁与总闸</button>
  {admin&&<><button aria-pressed={page===management} onClick={()=>go(management)}>成员管理</button>

@@ -102,7 +102,7 @@ function Environment({cfg,waiting,latest,lastAuto}:{cfg:Config,waiting:boolean,l
  const hasHumidity=devices.some(d=>d.furnitureId&&(d.type==='humidifier'||d.type==='dehumidifier'))
  const held=devices.filter(d=>d.furnitureId&&(d.hold_pinned||d.hold>now))
  const fresh=!!environment.time&&environment.online&&now-environment.time<=maxAge
- const state=!environment.time?'还没有采样':!environment.online?'读数无效':fresh?'有效采样':'历史读数'
+ const state=!environment.time?'还没有采样':!environment.online?'读数无效':fresh?'有效采样':now-environment.time>300?'读数过期，请重新采样':'历史读数'
  const disabled=waiting||posting||eventId<0
  const away=fresh&&environment.occupied===false
  const band=!fresh||away?-1:environment.lux<dark?0:environment.lux>bright?2:1
@@ -142,7 +142,7 @@ function Environment({cfg,waiting,latest,lastAuto}:{cfg:Config,waiting:boolean,l
  </form></section>
  <section className="automation">
  <label><Zap/>环境自适应<input type="checkbox" aria-label="采样时自动调节灯光与空调" disabled={disabled} checked={!!rule.enabled} onChange={e=>toggle(e.target.checked)}/></label>
- <p>手动场景温控可沿用上次有效模拟采样。自动控制使用最近 {maxAge} 秒内的有效采样。启用环境自适应时，无人会关闭灯和空调，手动接管优先。</p>
+ <p>手动场景只使用最近 5 分钟的有效采样，过期仅跳过温控。自动控制使用最近 {maxAge} 秒内的有效采样。启用环境自适应时，无人会关闭灯和空调，手动接管优先。</p>
  <p className="dryRule">{away?'已采样为无人。启用环境自适应时关闭灯光和空调。':environment.time&&environment.occupied==null?'在家状态未知，仅按光照和温度调节。':
  '有人时温控优先。无需制冷或制热时，湿度达到 '+dryStart+'% 开始除湿，降至 '+dryStop+'% 停止。'}</p>
  {hasHumidity&&<p>独立湿度控制：低于 {humidifyBelow}% 开加湿器，高于 {dehumidifyAbove}% 开除湿器，区间内两台关闭。手动接管期间保留手动设置。</p>}

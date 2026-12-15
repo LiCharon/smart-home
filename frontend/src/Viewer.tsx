@@ -6,6 +6,7 @@ import {sizes} from './pics'
 import {Product} from './Product'
 import {B} from './Models'
 import {entranceLabel,summary,useHome,type Plan,type Template} from './model'
+const bathPins:Record<string,number>={'water-heater':2.31,'bath-heater':2.51,'exhaust':2.28,'towel-warmer':1.53,'smart-toilet':0.66,'mirror-light':2.07}
 type Props={plan:Plan;types:Template[];select:(id:string)=>void;selected:string}
 function Room({plan,types,select,night,overlay}:{night:boolean;overlay:RefObject<HTMLDivElement|null>}&Props){
  const devices=useHome(s=>s.snap.devices)
@@ -17,7 +18,7 @@ function Room({plan,types,select,night,overlay}:{night:boolean;overlay:RefObject
   for(const btn of overlay.current?.querySelectorAll<HTMLElement>('[data-item]')||[]){
    const o=plan.furniture.find(v=>v.id===btn.dataset.item)
    if(!o)continue
-   const v=new Vector3(o.x,o.id==='entry'?2.25:types.find(t=>t.id===o.typeId)?.icon==='sensor'?.92:o.typeId==='curtain'?2.55:o.typeId==='ac'?2.3:o.typeId==='fridge'?1.86:o.typeId==='humidifier'?.49:o.typeId==='dehumidifier'?.64:2.75,o.y).project(camera)
+   const v=new Vector3(o.x,o.id==='entry'?2.25:types.find(t=>t.id===o.typeId)?.icon==='sensor'?.92:o.typeId==='curtain'?2.55:o.typeId==='ac'?2.3:o.typeId==='floor-lamp'?1.72:o.typeId==='washer'?1:o.typeId==='purifier'?.83:o.typeId==='smart-tv'?1.2:o.typeId==='fridge'?1.86:o.typeId==='humidifier'?.49:o.typeId==='dehumidifier'?.64:bathPins[o.typeId]??2.75,o.y).project(camera)
    const x=(1+v.x)*size.width/2
    let y=(1-v.y)*size.height/2
    const full=o.id==='entry'||!!btn.closest('.controlDesk')

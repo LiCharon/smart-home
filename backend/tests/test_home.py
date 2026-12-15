@@ -350,3 +350,59 @@ def test_add_template_by_configuration(tmp_path, monkeypatch):
         plan = c.put('/api/floor-plan', json=dict(baseVersion=0, walls=[], furniture=[item])).json()
         assert plan['furniture'][0]['deviceId'].startswith('lamp-')
         assert c.get('/api/devices').json()['devices'][0]['state']['brightness'] == 80
+
+
+def test_manual_sample_deadline(monkeypatch):
+    from backend.app.policy import scenes
+    monkeypatch.setattr(scenes,'now',lambda:1000)
+    env=dict(time=700,season='夏季',indoor=32,outdoor=35,humidity=75,online=True)
+    assert climate(env,{},allow_historical=True)[0]
+    for age in (301,86400):
+        steps,reason=climate(env|{'time':1000-age},{},allow_historical=True)
+        assert not steps and '5 分钟' in reason
+    assert climate(env|{'time':940},{})[0]
+    assert not climate(env|{'time':939},{})[0]
+
+
+def test_new_appliances_in_balcony(client):
+    assert client.post('/api/rooms',json={'id':'balcony','name':'阳台'}).is_success
+    kinds=['washer','purifier','smart-tv','floor-lamp','nightstand','bookcase','bench','rug']
+    layout={'baseVersion':0,'walls':[],'furniture':[
+        dict(id=k,typeId=k,roomId='balcony',x=i+1,y=2) for i,k in enumerate(kinds)]}
+    saved=client.put('/api/floor-plan',json=layout).json()
+    assert client.get('/api/floor-plan').json()==saved
+    for item in saved['furniture'][:4]:
+        did=item['deviceId']
+        assert client.post(f'/api/devices/{did}/commands',json={
+            'capability':'power','value':True,'requestId':item['id']}).status_code==202
+    deadline=time.monotonic()+3
+    while time.monotonic()<deadline:
+        devices=client.get('/api/devices').json()['devices']
+        if len(devices)==4 and all(d['room']=='balcony' and d['state']['power'] for d in devices):
+            return
+        time.sleep(.05)
+    pytest.fail('新增智能设备开机未确认')
+
+
+def test_bathroom_controls(client):
+    assert client.post('/api/rooms',json={'id':'bath','name':'卫生间'}).is_success
+    controls={'water-heater':('temperature',50),'bath-heater':('mode','换气'),
+              'exhaust':('fan','高速'),'smart-toilet':('mode','座圈加热'),
+              'towel-warmer':('power',True),'mirror-light':('brightness',60)}
+    plan={'baseVersion':0,'walls':[],'furniture':[
+        dict(id=k,typeId=k,roomId='bath',x=i+1,y=2) for i,k in enumerate(controls)]}
+    items=client.put('/api/floor-plan',json=plan).json()['furniture']
+    for item in items:
+        key=item['typeId']
+        cap,value=controls[key]
+        url=f"/api/devices/{item['deviceId']}/commands"
+        if key=='water-heater':
+            assert client.post(url,json=dict(requestId='bad-temp',capability=cap,value=66)).status_code==422
+        assert client.post(url,json=dict(requestId=key,capability=cap,value=value)).status_code==202
+    deadline=time.monotonic()+4
+    while time.monotonic()<deadline:
+        devices=client.get('/api/devices').json()['devices']
+        if len(devices)==6 and all(d['state'][controls[d['furnitureId']][0]]==controls[d['furnitureId']][1] for d in devices):
+            return
+        time.sleep(.05)
+    pytest.fail('卫浴设备调节未确认')

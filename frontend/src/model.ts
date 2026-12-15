@@ -36,9 +36,12 @@ export const summary=(d:Pick<Device,'online'|'sync'|'type'|'state'>)=>{
   if(!d.online) return '离线'
   if(d.sync) return '待同步'
   if(d.state.power===false) return '已关'
+  if(d.type==='water-heater')return d.state.temperature+'°C'
+  if(d.type==='bath-heater'||d.type==='smart-toilet')return String(d.state.mode)
+  if(d.type==='exhaust')return String(d.state.fan)
   if(d.type==='ac') return d.state.mode==='除湿'?'除湿':d.state.temperature+'°C'
   if(d.type==='sensor') return (d.state.indoor??'—')+'°C'
- if(d.type==='fridge'||d.type==='humidifier'||d.type==='dehumidifier') return d.state.power?'运行中':'已关'
+ if(typeof d.state.power==='boolean'&&Object.keys(d.state).length===1) return d.state.power?'运行中':'已关'
   return (d.state.brightness??d.state.opening)+'%'
 }
 export const report=(e:unknown)=>useHome.setState({error:e instanceof Error?e.message:String(e)})
