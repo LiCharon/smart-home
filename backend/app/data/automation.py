@@ -36,7 +36,8 @@ def recent_runs(c):
 
 
 def get_run(c, rid):
-    row=c.execute('SELECT * FROM scene_runs WHERE id=?', (rid,)).fetchone()
+    row=c.execute('SELECT r.*,m.username AS operator FROM scene_runs r '
+                  'LEFT JOIN members m ON m.id=r.member_id WHERE r.id=?', (rid,)).fetchone()
     return dict(row) if row else None
 
 
@@ -44,8 +45,9 @@ def actions(c, rid):
     return [dict(r) for r in c.execute('SELECT * FROM scene_actions WHERE run=? ORDER BY position', (rid,))]
 
 
-def insert_run(c, rid, key, why, cfg, steps):
-    c.execute("INSERT INTO scene_runs VALUES(?,?,'pending',?,?,?)", (rid,key,why,now(),dump(cfg)))
+def insert_run(c, rid, key, why, cfg, steps, member_id):
+    c.execute("INSERT INTO scene_runs VALUES(?,?,'pending',?,?,?,?)",
+              (rid,key,why,now(),dump(cfg),member_id))
     c.executemany("INSERT INTO scene_actions VALUES(?,?,?,?,'pending','')",
                   [(rid,i,did,text) for i,(did,text) in enumerate(steps)])
 

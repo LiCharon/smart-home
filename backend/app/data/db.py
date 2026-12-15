@@ -26,15 +26,19 @@ def require(condition, message, status=422):
         raise Error(message, status)
 
 
+def database_path():
+    return Path(os.environ.get("HOME_DB", ROOT / 'runtime/home.sqlite'))
+
+
 @contextmanager
-def db():
-    path = Path(os.environ.get("HOME_DB", ROOT / 'runtime/home.sqlite'))
+def db(*, write=False):
+    path = database_path()
     path.parent.mkdir(exist_ok=True, parents=True)
     with closing(sqlite3.connect(path)) as conn:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
         with conn:
-            conn.execute("BEGIN")
+            conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield conn
 
 
@@ -50,27 +54,25 @@ def events_since(c, last):
     return [dict(r) for r in c.execute('SELECT * FROM events WHERE id>? ORDER BY id', (last,))]
 
 
-def active_session(c, token):
-    return bool(c.execute('SELECT 1 FROM sessions WHERE token=? AND expires>?', (token,now())).fetchone())
-
-
-def add_session(c, token, expires):
-    c.execute('INSERT INTO sessions VALUES(?,?)', (token,expires))
-
-
-def remove_session(c, token):
-    c.execute('DELETE FROM sessions WHERE token=?', (token,))
-
-
 def config():
     return load((ROOT / 'backend/config/home.json').read_text(encoding='utf8'))
 
 
+def migrate(c):
+    for file in sorted((ROOT/'sql').glob('[0-9]*.sql')):
+        if int(file.name.split('_')[0]) > c.execute('PRAGMA user_version').fetchone()[0]:
+            statement = ''
+            for line in file.read_text(encoding='utf8').splitlines(keepends=True):
+                statement += line
+                if sqlite3.complete_statement(statement):
+                    c.execute(statement)
+                    statement = ''
+            require(not statement.strip(), '数据库迁移脚本不完整')
+
+
 def init():
-    with db() as c:
-        for file in sorted((ROOT/'sql').glob('[0-9]*.sql')):
-            if int(file.name.split('_')[0]) > c.execute('PRAGMA user_version').fetchone()[0]:
-                c.executescript('BEGIN;\n'+file.read_text(encoding='utf8')+'\nCOMMIT;')
+    with db(write=True) as c:
+        migrate(c)
         c.execute("INSERT OR IGNORE INTO rooms VALUES('living-room','客厅')")
         for table in ['commands','scene_runs','scene_actions']:
             c.execute(f"UPDATE {table} SET status='interrupted' WHERE status='pending'")
@@ -80,6 +82,7 @@ def init():
         cfg = config()
         auto = cfg['automation']
         require(0 <= auto['dryStop'] < auto['dryStart'] <= 100, '除湿湿度阈值配置错误')
+        require(0 < auto['humidifyBelow'] < auto['dehumidifyAbove'] < 100, '独立湿度设备阈值配置错误')
         for key, caps in cfg['capabilities'].items():
             c.execute('INSERT OR REPLACE INTO device_types VALUES(?,?)',(key,dump(caps)))
         seen = set()
@@ -88,7 +91,9 @@ def init():
                     t.get('deviceType') in [None,*cfg['capabilities']], '模板配置错误 '+t['id'])
             seen.add(t['id'])
             c.execute('INSERT OR REPLACE INTO furniture_types VALUES(?,?)',(t['id'],dump(t)))
+        low_color,high_color,*_=cfg['capabilities']['lamp']['colorTemp']
         for key, scene in cfg['scenes'].items():
+            require(low_color<=scene.get('colorTemp',low_color)<=high_color,'场景色温配置错误 '+key)
             require(0 <= scene['delayMs'] <= 10000 and 0 <= scene['opening'] <= 100 and
                     1 <= scene.get('brightness',1) <= 100, '场景配置错误 '+key)
             c.execute('INSERT OR REPLACE INTO scenes VALUES(?,?)',(key,dump(scene)))

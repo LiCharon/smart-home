@@ -2,6 +2,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 from backend.app import main
+from backend.app.control.bootstrap import initial_accounts
 from backend.app.policy.scenes import climate
 
 
@@ -10,9 +11,10 @@ def client(tmp_path,monkeypatch):
     monkeypatch.setenv('HOME_DB',str(tmp_path/'test.sqlite'))
     monkeypatch.setattr(main,'DEMO',True)
     with TestClient(main.app) as c:
+        admin = initial_accounts()['admin']
         assert c.get('/api/devices').status_code==401
-        assert c.post('/api/session',json={'password':'wrong'}).status_code==401
-        assert c.post('/api/session',json={'password':main.PASSWORD}).is_success
+        assert c.post('/api/session',json=admin|{'password':'wrong'}).status_code==401
+        assert c.post('/api/session',json=admin).is_success
         yield c
 
 
@@ -101,12 +103,62 @@ def test_scene(client):
     assert client.get('/api/scene-runs/not-found').status_code == 404
 
 
+def test_evening_sleep_and_away_device_associations(client):
+    layout=client.post('/api/demo').json()
+    extra=[
+        dict(id=kind,typeId=kind,roomId=room,x=2,y=i+2)
+        for i,(kind,room) in enumerate([
+            ('fridge','kitchen'),('humidifier','master'),('dehumidifier','living-room')
+        ])
+    ]
+    assert client.put('/api/floor-plan',json={
+        'baseVersion':layout['version'],'walls':layout['walls'],'furniture':layout['furniture']+extra,
+    }).is_success
+    devices=client.get('/api/devices').json()['devices']
+    group={(d['room'],d['type']):d['id'] for d in devices}
+    living=group['living-room','lamp']
+    master=group['master','lamp']
+    living_ac=group['living-room','ac']
+    fridge=group['kitchen','fridge']
+    targets={group['master','humidifier'],group['living-room','dehumidifier']}
+
+    def run(key):
+        response=client.post(f'/api/scenes/{key}/runs',json={'requestId':key+'-association'})
+        assert response.status_code==202
+        for _ in range(140):
+            result=client.get('/api/scene-runs/'+response.json()['runId']).json()
+            if result['status']!='pending':
+                return result['actions']
+            time.sleep(.05)
+        pytest.fail('场景未完成')
+
+    evening=run('evening')
+    assert any(a['device']==living and a['action'].endswith('colorTemp = 3200') for a in evening)
+    assert not any(a['device']==master for a in evening)
+    sleep=run('sleep')
+    assert any(a['device']==master and a['action'].endswith('brightness = 15') for a in sleep)
+    assert any(a['device']==living and a['action'].endswith('power = False') for a in sleep)
+    assert any(a['device']==living_ac and a['action'].endswith('power = False') for a in sleep)
+    for curtains in (group['master','curtain'],group['living-room','curtain']):
+        assert any(a['device']==curtains and a['action'].endswith('opening = 0') for a in sleep)
+    away=run('away')
+    assert not any(a['device']==fridge for a in away)
+    assert targets <= {a['device'] for a in away if a['action'].endswith('power = False')}
+
+
 def test_climate():
     env=dict(time=time.time(),season='夏季',indoor=32,outdoor=35,humidity=75,online=True)
     assert climate(env,{})[0][-1]==('temperature',26)
     assert climate(env|{'indoor':30,'humidity':55},{})[0][-1]==('temperature',27)
     assert climate(env|{'season':'冬季','indoor':20,'outdoor':20},{})[0]==[]
     assert climate(env|{'time':0},{})[0]==[]
+    old=env|{'time':time.time()-135,'season':'冬季','indoor':9,'outdoor':-11,'humidity':84}
+    assert climate(old,{})[0]==[]
+    steps,reason=climate(old,{},allow_historical=True)
+    assert steps==[('power',True),('mode','制热'),('temperature',22)]
+    assert '沿用上次有效模拟采样' in reason
+    assert climate(old|{'online':False},{},allow_historical=True)[0]==[]
+
 
 
 def test_import_round_trip(client):
@@ -165,6 +217,58 @@ def test_manual_priority_and_resampling(client):
     wait_for_power(True)
     client.post('/api/env/latest', json=sample | {'lux': 600})
     wait_for_power(False)
+
+
+def test_timed_and_persistent_device_takeover(client):
+    from backend.app.data.db import db
+
+    lamp=dict(id='fixture',typeId='lamp',roomId='living-room',x=2,y=2)
+    saved=client.put('/api/floor-plan',json=dict(baseVersion=0,walls=[],furniture=[lamp])).json()
+    did=saved['furniture'][0]['deviceId']
+    path='/api/devices/'+did
+    sample=dict(season='夏季',indoor=32,outdoor=35,humidity=75,lux=80,online=True)
+    client.post('/api/env/latest',json=sample)
+    client.put('/api/automation?enabled=true')
+
+    def wait_device(power):
+        deadline=time.monotonic()+5
+        while time.monotonic()<deadline:
+            snap=client.get('/api/devices').json()
+            device=snap['devices'][0]
+            if device['state']['power'] is power and all(cmd['status']!='pending' for cmd in snap['commands']):
+                return device
+            time.sleep(.05)
+        pytest.fail('设备未达到预期状态')
+
+    def manual_off(request_id):
+        response=client.post(path+'/commands',json=dict(requestId=request_id,capability='power',value=False))
+        assert response.status_code==202
+        return wait_device(False)
+
+    wait_device(True)
+    timed=manual_off('timed-takeover')
+    assert 115 <= timed['hold']-time.time() <= 120 and not timed['hold_pinned']
+    with db(write=True) as c:
+        c.execute('UPDATE devices SET hold=? WHERE id=?',(time.time()-1,did))
+    recovered=wait_device(True)
+    assert recovered['hold']==0 and not recovered['hold_pinned']
+
+    assert client.post(path+'/takeover').is_success
+    pinned=manual_off('pinned-takeover')
+    assert pinned['hold_pinned'] and pinned['hold']==0
+    response=client.post('/api/scenes/home/runs',json={'requestId':'pinned-scene'})
+    assert response.status_code==202
+    for _ in range(45):
+        run=client.get('/api/scene-runs/pinned-scene').json()
+        if run['status']!='pending':
+            break
+        time.sleep(.08)
+    assert run['status']=='skipped'
+    assert run['actions'][0]['reason']=='手动接管中'
+    assert all(a['status']=='skipped' for a in run['actions'])
+    assert client.post(path+'/release').is_success
+    resumed=wait_device(True)
+    assert not resumed['hold_pinned'] and resumed['hold']==0
 
 
 def test_presence_and_drying(client):
@@ -240,7 +344,7 @@ def test_add_template_by_configuration(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, 'ROOT', tmp_path)
     monkeypatch.setenv('HOME_DB', str(tmp_path / 'demo.sqlite'))
     with TestClient(main.app) as c:
-        c.post('/api/session', json={'password': main.PASSWORD})
+        c.post('/api/session', json=initial_accounts()['admin'])
         assert c.get('/api/furniture-types').json()['furniture'][-1]['name'] == '台灯'
         item = dict(id='fixture', typeId='desk-lamp', roomId='living-room', x=1, y=2)
         plan = c.put('/api/floor-plan', json=dict(baseVersion=0, walls=[], furniture=[item])).json()

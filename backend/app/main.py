@@ -7,21 +7,25 @@ from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from pydantic import Field
-from .data import homes, equipment, automation as rules
+from .data import homes, equipment, members, settings, house_controls, automation as rules
 from .data.db import (db, now, init, emit, config, Error, require, ROOT, IntegrityError,
-                      active_session, add_session, remove_session, cursor, events_since)
-from .policy import scenes, layout
-from .policy.layout import Model, Id, Plan, Item
-from .control import service
+                      cursor, events_since)
+from .policy import scenes, layout, access
+from .policy.layout import Model, Id, Plan, Item, Length
+from .control import bootstrap, service, house_controls as house_control_service
 
-PASSWORD=os.environ.get('HOME_PASSWORD') or secrets.token_urlsafe(10)
 DEMO=os.environ.get('HOME_DEMO','0')=='1'
+SESSION_SECONDS = 43200
 
 
 @asynccontextmanager
 async def lifespan(app):
     init()
+    bootstrap.seed_accounts()
+    house_control_service.provision()
+    service.launch(scenes.watch_takeovers())
     try:
         yield
     finally:
@@ -35,7 +39,7 @@ app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 
 def authenticated(request):
     with db() as c:
-        return active_session(c,request.cookies.get('session'))
+        return members.session_member(c,request.cookies.get('session'))
 
 
 def same_origin(request):
@@ -44,18 +48,34 @@ def same_origin(request):
 
 
 def fail(message,status):
-    return JSONResponse(dict(code=status,message=message),status_code=status)
+    return JSONResponse(dict(code=status,message=message),status_code=status,
+                        headers={'Cache-Control':'no-store'})
 
 
 @app.middleware('http')
 async def guard(req:Request,call_next):
     path=req.url.path
-    if path.startswith('/api/'):
-        if req.method!='GET' and not same_origin(req):
-            return fail('来源不受信任',403)
-        if path not in ('/api/health','/api/session') and not authenticated(req):
+    if not path.startswith('/api/'):
+        return await call_next(req)
+    read = req.method in ('GET', 'HEAD')
+    if not read and not same_origin(req):
+        return fail('来源不受信任',403)
+    if path in ('/api/health','/api/session'):
+        response = await call_next(req)
+    else:
+        req.state.member = member = authenticated(req)
+        if not member:
             return fail('请重新登录',401)
-    return await call_next(req)
+        allowed = access.allowed(member['role'], req.method, path)
+        if not read:
+            with db(write=True) as c:
+                audit_id = members.audit_start(c, member['id'], req.method, path)
+        response = await call_next(req) if allowed else fail('当前角色无权执行此操作',403)
+        if not read:
+            with db(write=True) as c:
+                members.audit_finish(c, audit_id, response.status_code)
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 @app.exception_handler(Error)
@@ -80,30 +100,91 @@ async def health():
 
 
 class Login(Model):
-    password:str
+    username: str = Field(pattern=r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$')
+    password: str = Field(min_length=1, max_length=256)
+
+
+class Password(Model):
+    password: str = Field(min_length=8, max_length=256)
+
+
+class NewMember(Password):
+    username: str = Field(pattern=r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$')
+    role: access.Role
+
+
+class MemberAccess(Model):
+    role: access.Role
+    active: bool
 
 
 @app.post('/api/session')
-async def login(body:Login,response:Response):
-    require(secrets.compare_digest(body.password.encode(),PASSWORD.encode()),'口令错误',401)
-    token=secrets.token_urlsafe()
+async def login(body:Login,req:Request,response:Response):
     with db() as c:
-        add_session(c,token,now()+43200)
-    response.set_cookie('session',token,httponly=True,samesite='strict',max_age=43200)
-    return {'ok':True}
+        account = members.find(c, body.username)
+    stored = account['password_hash'] if account else None
+    verified = await run_in_threadpool(access.verify, body.password, stored)
+    require(verified and account and account['active'], '账号或密码错误',401)
+    token = secrets.token_urlsafe()
+    with db(write=True) as c:
+        account = members.get(c, account['id'])
+        require(account['active'] and account['password_hash'] == stored, '账号或密码错误',401)
+        members.remove_session(c, req.cookies.get('session'))
+        members.add_session(c, token, now()+SESSION_SECONDS, account['id'])
+    response.set_cookie('session', token, httponly=True, samesite='strict',
+                        secure=req.url.scheme == 'https', max_age=SESSION_SECONDS)
+    return {'ok':True, 'demo':DEMO, 'member':members.public(account)}
 
 
 @app.get('/api/session')
 async def session(req:Request):
-    return {'ok':authenticated(req),'demo':DEMO}
+    member = authenticated(req)
+    return {'ok':bool(member), 'demo':DEMO, 'member':member}
 
 
 @app.delete('/api/session')
 async def logout(req:Request,response:Response):
     with db() as c:
-        remove_session(c,req.cookies.get('session'))
+        members.remove_session(c,req.cookies.get('session'))
     response.delete_cookie('session')
     return {'ok':True}
+
+
+@app.get('/api/members')
+async def list_members():
+    with db() as c:
+        return members.all_members(c)
+
+
+@app.post('/api/members',status_code=201)
+async def create_member(body:NewMember,req:Request):
+    digest = await run_in_threadpool(access.password_hash, body.password)
+    with db(write=True) as c:
+        actor = members.session_member(c, req.cookies.get('session'))
+        require(actor and actor['role'] == 'admin', '管理员会话已失效', 401)
+        return members.create(c, body.username, digest, body.role)
+
+
+@app.patch('/api/members/{member_id}')
+async def edit_member(member_id:int,body:MemberAccess):
+    with db(write=True) as c:
+        return members.update(c, member_id, body.role, body.active)
+
+
+@app.put('/api/members/{member_id}/password')
+async def reset_member_password(member_id:int,body:Password,req:Request):
+    digest = await run_in_threadpool(access.password_hash, body.password)
+    with db(write=True) as c:
+        actor = members.session_member(c, req.cookies.get('session'))
+        require(actor and actor['role'] == 'admin', '管理员会话已失效', 401)
+        members.reset(c, member_id, digest)
+    return {'ok':True}
+
+
+@app.get('/api/audit')
+async def audit():
+    with db() as c:
+        return members.audit_recent(c)
 
 
 @app.get('/api/rooms')
@@ -126,7 +207,22 @@ async def room(body:Room):
 
 @app.get('/api/furniture-types')
 async def types():
-    return config()
+    with db() as c:
+        return settings.current(c)
+
+
+class TemplateUpdate(Model):
+    name: str = Field(min_length=1, max_length=60)
+    width: Length
+    height: Length
+
+
+@app.put('/api/furniture-types/{key}')
+async def update_template(key:Id,body:TemplateUpdate):
+    with db(write=True) as c:
+        updated = settings.save(c, 'template', key, body.model_dump())
+        emit(c, 'configuration.updated', key)
+        return updated
 
 
 @app.get('/api/floor-plan')
@@ -201,7 +297,23 @@ async def devices():
     with db() as c:
         return dict(devices=equipment.devices(c),eventId=cursor(c),
                     commands=equipment.recent_commands(c),
-                    environment=rules.latest(c),rule=rules.rule(c))
+                    environment=rules.latest(c),rule=rules.rule(c),controls=house_controls.state(c))
+
+
+@app.get('/api/house-controls')
+async def house_control_status():
+    with db() as c:
+        return house_controls.state(c)
+
+
+class HouseControl(Model):
+    enabled: bool
+    password: str = Field(pattern=r'^[0-9]{8}$')
+
+
+@app.put('/api/house-controls/{key}')
+async def change_house_control(key:Literal['door','breaker'],body:HouseControl,req:Request):
+    return house_control_service.change(key,body.enabled,body.password,req.cookies.get('session'))
 
 
 @app.delete('/api/devices/{did}')
@@ -222,8 +334,9 @@ class Command(Model):
 
 
 @app.post('/api/devices/{did}/commands',status_code=202)
-async def command(did:str,body:Command):
-    return service.submit(did,body.capability,body.value,body.requestId)[0]
+async def command(did:str,body:Command,req:Request):
+    return service.submit(did,body.capability,body.value,body.requestId,
+                          member_id=req.state.member['id'])[0]
 
 
 @app.get('/api/commands/{rid}')
@@ -244,13 +357,41 @@ async def logs(did:str,capability:str='',start:float=0,end:float=1e12,page:int=1
 @app.post('/api/devices/{did}/simulation')
 async def fault(did:str,mode:Literal['normal','offline','reject','timeout','release']):
     require(DEMO,'演示模式未启用',403)
+    if mode=='release':
+        return await release(did)
     with db() as c:
-        if mode=='release':
-            equipment.set_hold(c,did,0)
-        else:
-            equipment.set_fault(c,did,mode)
+        equipment.set_fault(c,did,mode)
         emit(c,'state.updated',did)
     return {'ok':True}
+
+
+@app.post('/api/devices/{did}/takeover')
+async def pin_takeover(did:str):
+    with db(write=True) as c:
+        kind=equipment.device_types(c).get(did)
+        require(kind, '设备不存在',404)
+        require(any(cap is not None for cap in config()['capabilities'][kind].values()),
+                '该设备只提供状态读数',422)
+        equipment.pin_hold(c,did)
+        emit(c,'state.updated',did)
+    return {'ok':True}
+
+
+@app.post('/api/devices/{did}/release')
+async def release(did:str):
+    with db(write=True) as c:
+        require(equipment.end_hold(c,did), '设备不存在',404)
+        emit(c,'state.updated',did)
+    return {'ok':True}
+
+
+@app.get('/api/guest/devices')
+async def guest_devices():
+    with db() as c:
+        return [
+            {key: d[key] for key in ('id','name','type','online','sync','state','updated')}
+            for d in equipment.devices(c) if d['furnitureId']
+        ]
 
 
 class Environment(Model):
@@ -292,7 +433,30 @@ async def automation(enabled:bool):
 
 @app.get('/api/scenes')
 async def scene_list():
-    return config()['scenes']
+    with db() as c:
+        return settings.current(c)['scenes']
+
+
+class SceneUpdate(Model):
+    name: str = Field(min_length=1,max_length=60)
+    room: str | None = Field(default=None,max_length=30)
+    opening: int = Field(ge=0,le=100)
+    brightness: int = Field(default=1,ge=1,le=100)
+    colorTemp: int | None = Field(default=None,ge=2700,le=6500)
+    delayMs: int = Field(ge=0,le=10000)
+    continueOnError: bool
+
+
+@app.put('/api/scenes/{key}')
+async def update_scene(key:Id,body:SceneUpdate):
+    with db(write=True) as c:
+        default_room = config()['scenes'].get(key, {}).get('room')
+        require(body.room in (None, default_room) or any(r['name']==body.room for r in homes.rooms(c)),
+                '场景房间不存在')
+        values = body.model_dump(exclude={'colorTemp'} if body.colorTemp is None else set())
+        updated = settings.save(c, 'scene', key, values)
+        emit(c, 'configuration.updated', key)
+        return updated
 
 
 class Trigger(Model):
@@ -300,8 +464,9 @@ class Trigger(Model):
 
 
 @app.post('/api/scenes/{key}/runs',status_code=202)
-async def trigger(key:str,body:Trigger):
-    return {'runId':scenes.start(key,body.requestId)}
+async def trigger(key:str,body:Trigger,req:Request):
+    require(key in config()['scenes'],'未知场景',404)
+    return {'runId':scenes.start(key,body.requestId,req.state.member['id'])}
 
 
 @app.get('/api/scene-runs')
@@ -320,7 +485,8 @@ async def run_info(rid:str):
 
 @app.websocket('/ws/state')
 async def stream(ws:WebSocket):
-    if not authenticated(ws) or not same_origin(ws):
+    member = authenticated(ws)
+    if not member or member['role']=='guest' or not same_origin(ws):
         return await ws.close(code=1008)
     await ws.accept()
     last=-1
@@ -328,11 +494,12 @@ async def stream(ws:WebSocket):
     try:
         while True:
             with db() as c:
+                member = members.session_member(c, ws.cookies.get('session'))
                 high=cursor(c)
                 rows=events_since(c,last) if 0<=last<high else []
+            if not member or member['role']=='guest':
+                return await ws.close(code=1008)
             if last<0 or ticks%50==0:
-                if not authenticated(ws):
-                    return await ws.close(code=1008)
                 await ws.send_json(dict(type='snapshot',eventId=high))
             for r in rows:
                 await ws.send_json(dict(r)|{'eventId':r['id']})

@@ -6,13 +6,16 @@
 .dashboard button{border:0;transition:background .15s,box-shadow .15s}
 .dashboard button:focus-visible{outline:3px solid #185dd9;outline-offset:2px}
 .dashboard button:hover{background:#edf6ff;box-shadow:0 3px 14px #225d991c}
-.welcome,.readings span,.lit,.roomTabs,.adjust,.dashboard h2{display:flex;align-items:center;gap:10px}
+.welcome,.readingMetric,.lit,.roomTabs,.dashboard h2{display:flex;align-items:center;gap:10px}
 .welcome h1{font-size:36px;letter-spacing:-1px;margin:0 0 4px}
 .welcome>div{margin-right:auto}
 .welcome>button:last-child{background:#2184fa;color:white;border-radius:22px;padding:12px 18px;margin-left:8px}
 .dashboard .readings,.dashboard .readings:hover{background:none;box-shadow:none;padding:0}
-.readings span,.lit{background:#ffffffbd;padding:12px 16px;border-radius:24px;font-weight:600;gap:8px}
-.readings:hover span{background:white}
+.readingMetric,.lit{background:#ffffffbd;padding:12px 16px;border-radius:24px;font-weight:600;gap:8px}
+.readings:hover .readingMetric{background:white}
+.dashboard .readings{display:grid;justify-items:start;gap:4px;text-align:left}
+.readingValues{display:flex;flex-wrap:wrap;gap:8px}
+.dashboard .readingsTime{padding-left:4px}
 .readings svg,.lit svg{width:17px;height:17px;color:#248aff}
 .roomTabs{margin:16px 0 20px;overflow:auto;padding:3px;gap:7px}
 .roomTabs button{border-radius:22px;background:none;padding:8px 22px;color:#45627e;font-size:15px}
@@ -35,14 +38,14 @@
 .dashboard h2{font-size:18px;margin:2px 0 12px}
 .dashboard h2 button,.quick .row button{margin-left:auto;background:none;color:#376091;font-size:13px;font-weight:400;padding:4px;gap:2px}
 .appliances,.sceneGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
-.sceneGrid{margin-bottom:21px}
+.sceneGrid{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:21px}
 .sceneGrid button,.appliance,.quick{background:white;border-radius:17px;box-shadow:0 4px 18px #39689506}
 .sceneGrid button,.appliance,.pick{display:flex;align-items:center;justify-content:start;text-align:left;min-width:0}
 .sceneGrid button{padding:14px 12px;gap:10px}
 .controls i{display:grid;place-items:center;flex:none;width:34px;height:38px;border-radius:13px;color:var(--tone,#68819a);background:var(--wash,#ecf2fa)}
 .controls i svg{width:20px;height:20px;stroke-width:1.8}
 .sceneGrid i{width:39px;height:39px;border-radius:50%;background:#ffab44;color:white}
-.away i{background:#709ebd}.sleep i{background:#9383d6}
+.away i{background:#709ebd}.sleep i{background:#9383d6}.evening i{background:#a2668d}
 .controls span,.quick .row b{min-width:0}
 .controls span b,.controls span small,.quick .row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .controls span small{margin-top:4px}
@@ -61,20 +64,19 @@
 .quick .row{justify-content:start}
 .quick .row b{font-size:16px}
 .quick p{margin:5px 0 0}
-.adjust{margin-top:7px;gap:8px}
-.adjust span{font-size:13px;min-width:80px}
-.adjust button{padding:0;width:28px;height:28px;font-size:19px;color:#1d75d9;border-radius:50%;background:#eef5ff}
-.adjust meter{flex:1;height:15px}
-.adjust meter::-webkit-meter-bar{background:#e8eff8;border:0}
-.adjust meter::-webkit-meter-optimum-value{background:#288aff;border-radius:6px}
+.quick .settings{margin:10px 0 0}
+.quick .options{flex-wrap:wrap}
 @media(min-height:850px) and (min-width:1300px){
  .appliance .pick,.sceneGrid button{padding-block:19px}
  .appliances,.sceneGrid{gap:15px}
  .quick{padding:19px 22px;margin-top:22px}
- .adjust{margin-top:14px}
  .dashboard h2{margin-bottom:16px}
  .sceneGrid{margin-bottom:27px}
 }
 @media(max-width:1250px){.house{padding-inline:24px}.overview{grid-template-columns: .9fr 1.1fr}.appliances,.sceneGrid{gap:7px}}
 @media(max-width:1080px){.overview{grid-template-columns:1fr}.spaceView{min-height:400px}.welcome{flex-wrap:wrap}.house{padding:18px}}
 @media(prefers-reduced-motion:reduce){.dashboard button{transition:none}}
+
+.dashboard .homeDoor{margin-top:8px;background:#e5f5ef;color:#234f41;padding:5px 9px;font-size:13px;font-weight:650;border-radius:8px}
+.dashboard .homeDoor[data-open=true]{background:#fff1da;color:#824409}
+.dashboard .homeDoor svg{width:16px;height:16px}

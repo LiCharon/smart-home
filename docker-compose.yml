@@ -7,7 +7,6 @@ services:
     environment:
       HOME_BIND: 0.0.0.0
       HOME_DEMO: "1"
-      HOME_PASSWORD: "${HOME_PASSWORD:-}"
     volumes:
       - home-data:/homeapp/runtime
 volumes:

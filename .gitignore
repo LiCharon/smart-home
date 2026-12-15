@@ -27,7 +27,11 @@ __pycache__/
 .vscode/
 
 /runtime/
+*.initial-accounts.json
 *.tsbuildinfo
 __screenshots__/
 coverage/
 /docs/public/详细设计.md
+
+*.entry-door.password.json
+*.main-breaker.password.json

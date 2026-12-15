@@ -96,19 +96,50 @@ function Adjustment({cap,value,limits,disabled,apply}:{
  <button aria-label={'增加'+cap} disabled={disabled||value>=max} onClick={()=>apply(Math.min(max,value+step))}>+</button>
  </div></div>
 }
-function Takeover({until,release}:{until:number,release:()=>void}){
+export function DeviceTakeover({d,rules}:{d:Device,rules:Config['capabilities'][string]}){
  const [now,tick]=useState(()=>Date.now()/1000)
+ const [saving,setSaving]=useState(false)
+ const pinned=!!d.hold_pinned
+ const remaining=Math.max(0,Math.ceil(d.hold-Math.max(now,Date.now()/1000)))
+ const active=pinned||remaining>0
  useEffect(()=>{
-  if(until<=Date.now()/1000)return
-  const timer=setInterval(()=>{
-   const t=Date.now()/1000
-   tick(t)
-   if(t>=until)clearInterval(timer)
+  if(pinned||d.hold<=Date.now()/1000)return
+  const timer=window.setInterval(()=>{
+   const time=Date.now()/1000
+   tick(time)
+   if(time>=d.hold)window.clearInterval(timer)
   },1000)
-  return()=>clearInterval(timer)
- },[until])
- return until>now?<div className="row takeover"><small>手动接管 · {Math.ceil(until-now)} 秒</small>
- <button onClick={release}>结束手动接管</button></div>:null
+  return()=>window.clearInterval(timer)
+ },[pinned,d.hold])
+ async function change(mode:'takeover'|'release'){
+  setSaving(true)
+  try{await api('devices/'+d.id+'/'+mode,'POST')}catch(e){report(e)}
+  finally{setSaving(false)}
+ }
+ if(!Object.values(rules).some(rule=>rule!==null))return null
+ return <div className={'row takeoverControls'+(active?' takeover':'')}>
+  <small aria-live={pinned?'polite':undefined}>{pinned?'持续手动接管':active?'手动接管 · '+remaining+' 秒':'未手动接管'}</small>
+  {!pinned&&<button disabled={saving} onClick={()=>change('takeover')}>持续手动接管</button>}
+  {active&&<button disabled={saving} onClick={()=>change('release')}>结束手动接管</button>}
+ </div>
+}
+
+export function DeviceSettings({d,rules,disabled,send}:{
+ d:Device,rules:Config['capabilities'][string],disabled:boolean,send:(cap:string,value:Value)=>void
+}){
+ const entries=Object.entries(rules).filter(([cap])=>cap!=='power')
+ if(!entries.length)return null
+ return <section className="settings">
+ {entries.map(([cap,rule])=>{
+  const value=d.state[cap]
+  if(rule===null)return <div className="row reading" key={cap}>{caption(cap)}<strong>{display(cap,value)}</strong></div>
+  if(typeof rule==='boolean')return <button key={cap} role="switch" aria-checked={!!value} disabled={disabled} onClick={()=>send(cap,!value)}>{caption(cap)}</button>
+  if(typeof rule[0]==='number')return <Adjustment key={cap} cap={cap} value={Number(value)} limits={rule as number[]} disabled={disabled} apply={v=>send(cap,v)}/>
+  return <div className="options" key={cap}><span>{caption(cap)}</span>
+  {rule.map(v=><button disabled={disabled} key={v} aria-pressed={v===value} onClick={()=>{if(v!==value)send(cap,v)}}>{v}</button>)}</div>
+ })}
+ {d.type==='curtain'&&<div className="options">{[0,50,100].map((v,i)=><button key={v} disabled={disabled} aria-pressed={d.state.opening===v} onClick={()=>{if(d.state.opening!==v)send('opening',v)}}>{['全关','半开','全开'][i]}</button>)}</div>}
+ </section>
 }
 
 export function DevicePanel({d,cfg,demo,room}:{d:Device,cfg:Config,demo:boolean,room?:string}){
@@ -124,22 +155,11 @@ export function DevicePanel({d,cfg,demo,room}:{d:Device,cfg:Config,demo:boolean,
  <div><h2 title={d.name}>{d.name}</h2><small title={d.id}>{room} · {date(d.updated)} 更新</small></div>
  {typeof rules.power==='boolean'?<button role="switch" aria-label={d.name+'开关'} aria-checked={!!d.state.power} disabled={disabled} onClick={()=>send('power',!d.state.power)}>{d.state.power?'开':'关'}</button>:<b className="badge">{summary(d)}</b>}
  </div>
- <section className="settings">
- {Object.entries(rules).map(([cap,rule])=>{
-  if(cap==='power')return null
-  const value=d.state[cap]
-  if(rule===null)return <div className="row reading" key={cap}>{caption(cap)}<strong>{display(cap,value)}</strong></div>
-  if(typeof rule==='boolean')return <button key={cap} role="switch" aria-checked={!!value} disabled={disabled} onClick={()=>send(cap,!value)}>{caption(cap)}</button>
-  if(typeof rule[0]==='number')return <Adjustment key={cap} cap={cap} value={Number(value)} limits={rule as number[]} disabled={disabled} apply={v=>send(cap,v)}/>
-  return <div className="options" key={cap}><span>{caption(cap)}</span>
-  {rule.map(v=><button disabled={disabled} key={v} aria-pressed={v===value} onClick={()=>{if(v!==value)send(cap,v)}}>{v}</button>)}</div>
- })}
- {d.type==='curtain'&&<div className="options">{[0,50,100].map((v,i)=><button key={v} disabled={disabled} aria-pressed={d.state.opening===v} onClick={()=>{if(d.state.opening!==v)send('opening',v)}}>{['全关','半开','全开'][i]}</button>)}</div>}
- </section>
+ <DeviceSettings {...{d,rules,disabled,send}}/>
  {status&&<div role="status" className={'feedback '+(!d.online||d.sync||failed?'issue':'')}>{status}
+ {current?.operator&&<small> · {current.operator}</small>}
  {!disabled&&current&&failed&&<button onClick={()=>send(current.capability,JSON.parse((current as Command&{value:string}).value))}>重试上次操作</button>}</div>}
- {demo&&<>
- <label className="simulation">模拟回报<select disabled={busy} value={d.fault} onChange={e=>simulate(e.target.value)}>{Object.entries({normal:'正常',offline:'离线',reject:'拒绝',timeout:'超时'}).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
- <Takeover key={d.hold} until={d.hold} release={()=>simulate('release')}/></>}
+ {demo&&<label className="simulation">模拟回报<select disabled={busy} value={d.fault} onChange={e=>simulate(e.target.value)}>{Object.entries({normal:'正常',offline:'离线',reject:'拒绝',timeout:'超时'}).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>}
+ <DeviceTakeover d={d} rules={rules}/>
  <History d={d}/></>
 }

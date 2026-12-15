@@ -1,6 +1,6 @@
 """Check the home dashboard using only a disposable family."""
 import tempfile
-from browser import server, sync_playwright, root, expect
+from browser import server, sync_playwright, root, expect, sign_in
 
 
 def check():
@@ -20,8 +20,7 @@ def check():
             page.screenshot(path=str(root/'runtime'/('home-'+name+'.png')))
 
         page.goto(url)
-        page.locator('input').first.fill(password)
-        hit('进入我的家')
+        sign_in(page, password)
         hit('载入演示家庭')
         expect(page.locator('.appliance')).to_have_count(9)
         screenshot('default')
@@ -38,10 +37,34 @@ def check():
         expect(lamp).to_have_attribute('aria-checked','true')
         expect(page.locator('.lit')).to_contain_text('1 盏灯')
         hit('增加brightness')
-        expect(page.locator('.adjust')).to_contain_text('85%')
+        quick=page.locator('.quick')
+        expect(quick.get_by_role('slider',name='亮度')).to_have_value('85')
+        expect(quick.locator('.takeover')).to_contain_text('秒')
+        quick.get_by_role('button',name='持续手动接管').click()
+        expect(quick.locator('.takeover small')).to_have_text('持续手动接管')
+        hit('增加colorTemp')
+        expect(quick.get_by_role('slider',name='色温')).to_have_value('3700')
+        page.locator('.appliance.ac .pick').first.click()
+        heat=quick.get_by_role('button',name='制热',exact=True)
+        heat.click()
+        expect(heat).to_have_attribute('aria-pressed','true')
+        high=quick.get_by_role('button',name='高',exact=True)
+        high.click()
+        expect(high).to_have_attribute('aria-pressed','true')
+        page.locator('.appliance.curtain .pick').first.click()
+        quick.get_by_role('button',name='半开',exact=True).click()
+        expect(quick.get_by_role('slider',name='开度')).to_have_value('50')
+        page.locator('.appliance.lamp .pick').filter(has_text='客厅灯').click()
         hit('控制与历史')
         expect(page.locator('aside h2').last).to_have_text('客厅灯')
         expect(page.get_by_role('slider',name='亮度')).to_have_value('85')
+        expect(page.get_by_role('slider',name='色温')).to_have_value('3700')
+        expect(page.locator('aside .takeover small')).to_have_text('持续手动接管')
+        hit('家庭首页')
+        quick.get_by_role('button',name='结束手动接管').click()
+        expect(quick.locator('.takeover')).to_have_count(0)
+        hit('控制与历史')
+        expect(page.locator('aside .takeover')).to_have_count(0)
         page.locator('label select').first.select_option('reject')
         expect(page.locator('label select').first).to_have_value('reject')
         hit('家庭首页')
@@ -61,13 +84,23 @@ def check():
         expect(page.locator('label select').first).to_have_value('normal')
         hit('家庭首页')
         hit('减少brightness')
-        expect(page.locator('.adjust')).to_contain_text('80%')
+        expect(quick.get_by_role('slider',name='亮度')).to_have_value('80')
         hit('场景与环境')
         hit('提交环境读数')
         page.get_by_text('最近采样',exact=False).wait_for()
         hit('家庭首页')
         expect(page.locator('.readings')).to_contain_text('32 °C')
         screenshot('sample')
+        page.evaluate("window.originalNow=Date.now; Date.now=()=>window.originalNow()+121000")
+        hit('场景与环境')
+        expect(page.get_by_label('采样时自动调节灯光与空调')).not_to_be_checked()
+        expect(page.get_by_text('历史读数',exact=False)).to_be_visible()
+        hit('家庭首页')
+        expect(page.locator('.readings')).to_contain_text('32 °C')
+        expect(page.locator('.readings')).to_contain_text('75%')
+        expect(page.locator('.readings')).to_contain_text('上次采样')
+        expect(page.locator('.readings')).not_to_contain_text('读数过期')
+        page.evaluate("Date.now=window.originalNow; delete window.originalNow")
         hit('睡眠')
         page.locator('.result').first.wait_for()
         expect(page.locator('.scenePage select').first.locator('option:checked')).to_contain_text('睡眠')
@@ -83,7 +116,7 @@ def check():
         expect(page.locator('.readings')).to_contain_text('读数无效')
         assert not errors,errors
         browser.close()
-        print('PASS home, rooms, power, brightness, history, rejection, timeout, valid/invalid readings, sleep')
+        print('PASS home, rooms, power, brightness, color temperature, AC mode and fan, curtains, history, rejection, timeout, valid/invalid readings, sleep')
 
 
 if __name__=='__main__':

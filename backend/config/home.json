@@ -131,9 +131,81 @@
       "height": 0.14,
       "icon": "window",
       "color": "#7696ac"
+    },
+    {
+      "id": "toilet",
+      "name": "马桶",
+      "width": 0.72,
+      "height": 1.1,
+      "color": "#e3ebea",
+      "icon": "toilet"
+    },
+    {
+      "id": "fridge",
+      "name": "冰箱",
+      "width": 0.7,
+      "height": 0.72,
+      "color": "#b3c3c4",
+      "icon": "fridge",
+      "deviceType": "fridge"
+    },
+    {
+      "id": "dining-table",
+      "name": "餐桌",
+      "width": 1.15,
+      "height": 0.72,
+      "color": "#b7774c",
+      "icon": "dining-table"
+    },
+    {
+      "id": "wardrobe",
+      "name": "衣柜",
+      "width": 1.6,
+      "height": 0.6,
+      "color": "#bc9872",
+      "icon": "wardrobe"
+    },
+    {
+      "id": "desk",
+      "name": "书桌",
+      "width": 1.1,
+      "height": 0.52,
+      "color": "#c79a70",
+      "icon": "desk"
+    },
+    {
+      "id": "shoe-cabinet",
+      "name": "鞋柜",
+      "width": 0.9,
+      "height": 0.32,
+      "color": "#c6a68b",
+      "icon": "shoe-cabinet"
+    },
+    {
+      "id": "humidifier",
+      "name": "加湿器",
+      "width": 0.28,
+      "height": 0.28,
+      "color": "#5caca6",
+      "icon": "humidifier",
+      "deviceType": "humidifier"
+    },
+    {
+      "id": "dehumidifier",
+      "name": "除湿器",
+      "width": 0.4,
+      "height": 0.3,
+      "color": "#648cba",
+      "icon": "dehumidifier",
+      "deviceType": "dehumidifier"
     }
   ],
   "capabilities": {
+    "humidifier": {"power": false},
+    "dehumidifier": {"power": false},
+    "fridge": {
+      "power": true
+    },
     "lamp": {
       "power": false,
       "brightness": [
@@ -184,28 +256,41 @@
       "name": "回家",
       "room": "客厅",
       "brightness": 80,
-      "opening": 100,
+      "colorTemp": 4200,
+      "opening": 80,
       "delayMs": 200,
       "continueOnError": true
     },
     "away": {
       "name": "离家",
       "opening": 0,
-      "delayMs": 700,
+      "delayMs": 240,
+      "continueOnError": true
+    },
+    "evening": {
+      "name": "晚间",
+      "room": "客厅",
+      "brightness": 55,
+      "colorTemp": 3200,
+      "opening": 0,
+      "delayMs": 250,
       "continueOnError": true
     },
     "sleep": {
       "name": "睡眠",
       "room": "主卧",
       "brightness": 15,
+      "colorTemp": 2700,
       "opening": 0,
-      "delayMs": 400,
+      "delayMs": 300,
       "continueOnError": true
     }
   },
   "automation": {
     "dark": 120,
     "bright": 400,
+    "humidifyBelow": 30,
+    "dehumidifyAbove": 80,
     "dryStart": 75,
     "dryStop": 65,
     "holdSeconds": 120,

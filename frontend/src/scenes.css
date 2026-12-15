@@ -7,11 +7,12 @@ body:has(.scenePage){background:linear-gradient(145deg,#e2efff,#f3f7ff 65%);min-
 .scenePage h2 svg,.automation label svg{width:20px;color:#2584fa}
 .scenePage section{border-radius:21px;background:white;padding:20px 22px;box-shadow:0 6px 28px #274f8d08}
 .scenePage button:focus-visible,.scenePage select:focus-visible{outline:3px solid #368afa;outline-offset:2px}
-.launchers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:15px 0 20px}
+.launchers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:15px 0 20px}
 .launchers button{position:relative;display:flex;flex-direction:column;align-items:start;justify-content:center;gap:4px;overflow:hidden;border-radius:18px;padding:16px 18px;border:1px solid #fff9}
 .launchers button.home{color:#734028;background:linear-gradient(125deg,#ffecd1,#ffd8a1)}
 .launchers button.away{color:#23527b;background:linear-gradient(125deg,#d7efff,#acd8ff)}
 .launchers button.sleep{color:#4b4687;background:linear-gradient(125deg,#eeeaff,#c6bdfd)}
+.launchers button.evening{color:#69425e;background:linear-gradient(125deg,#fce8da,#e9c5dd)}
 .launchers button:hover:not(:disabled){box-shadow:0 5px 18px #2657991c;filter:saturate(1.15)}
 .launchers button:disabled{opacity:.72}
 .launchers b{font-size:21px}
@@ -86,3 +87,4 @@ body:has(.scenePage){background:linear-gradient(145deg,#e2efff,#f3f7ff 65%);min-
 .held{font-size:13px;color:#9f5105;margin-top:6px}
 @media(max-width:1200px){.scenePage{padding-inline:20px;gap:16px}.launchers button{padding-inline:12px}.launchers .landscape{width:48%}}
 @media(max-width:1000px){.scenePage{grid-template-columns:1fr}}
+@media(max-width:1180px){.launchers{grid-template-columns:repeat(2,minmax(0,1fr))}}

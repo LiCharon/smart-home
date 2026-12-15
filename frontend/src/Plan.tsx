@@ -4,12 +4,13 @@ import {top,sizes} from './pics'
 import {useLayoutEffect,useEffect} from 'react'
 import {useRef,useState,type PointerEvent} from 'react'
 import {Minus,Plus,Scan} from 'lucide-react'
-import {snapPoint,summary,useHome,type Item,type Plan,type Point,type Template} from './model'
+import {entranceLabel,snapPoint,summary,useHome,type Item,type Plan,type Point,type Template} from './model'
 
 type Props={plan:Plan;types:Template[];select:(id:string)=>void;selected:string;draw:boolean;edit:boolean;
  change:(next:Plan)=>void;add:(type:string,p:Point)=>void;stop:()=>void;live?:(plan:Plan|null)=>void;decor?:boolean;measures?:boolean;labels?:boolean;tools?:React.ReactNode;highlight?:number}
 export function Board({plan,types,select,selected,draw,edit,change,add,stop,decor=true,measures=false,live=()=>{},labels=true,tools,highlight}:Props){
  const devices=useHome(s=>s.snap.devices)
+ const entranceOpen=useHome(s=>s.snap.controls?.door)
  const svg=useRef<SVGSVGElement>(null)
  const [start,setStart]=useState<Point>(),[cursor,setCursor]=useState<Point>()
  const [box,setBox]=useState([-1,-1.77,12,11.4])
@@ -34,8 +35,10 @@ export function Board({plan,types,select,selected,draw,edit,change,add,stop,deco
    if(start&&String(p)!==String(start))change({...plan,walls:[...plan.walls,{start,end:p}]})
    setStart(p);setCursor(p);return
   }
-  if(id||selected)select(id)
-  if(!edit&&id)return
+  if(!edit){
+   if(id||selected)select(id)
+   if(id)return
+  }
   gesture.current={id,p,left:e.clientX,top:e.clientY}
   e.currentTarget.setPointerCapture(e.pointerId)
  }
@@ -64,17 +67,26 @@ export function Board({plan,types,select,selected,draw,edit,change,add,stop,deco
   const type=types.find(t=>t.id===o.typeId),d=devices.find(d=>d.id===o.deviceId)
   const a=o.width,b=o.height,color=type?.color||'#b38561',on=d?.state.power===true
   const kind=type?.icon||o.typeId,dim=sizes[kind]
+  const entrance=o.id==='entry'&&kind==='door'
+  const doorAngle=o.rotation*Math.PI/180
   const side=dim?Math.max(...dim)*(kind==='plant'?1.45:kind==='lamp'?1.22:1.06):1
   const sx=dim?side*a/dim[0]:a,sy=dim?side*b/dim[1]:b
   return <g key={o.id} transform={'translate('+o.x+' '+o.y+')'}>
    <g data-id={o.id} transform={'rotate('+o.rotation+')'} className="object">
    {on&&kind==='lamp'&&<circle r=".93" fill="url(#light)" pointerEvents="none"/>}
    {kind==='door'?<path d={'M'+(-a/2)+' 0v'+a+' a'+a+' '+a+' 0 0 0 '+a+' '+(-a)+'Z'} stroke="#805934" strokeWidth=".025" fill="#ffffff48"/>:null}
-   {kind==='window'||kind==='door'?<rect x={-a/2} y={-b/2} width={a} height={b} fill={kind==='window'?'#aed9fb':'#cb9968'} stroke="#47596b" strokeWidth=".025"/>:
+   {entrance&&entranceOpen?<><line x1={-a/2} x2={a/2} stroke="#9d4d11" strokeDasharray=".08 .04" strokeWidth=".04"/>
+    <rect x={-a/2-b/2} y={0} width={b} height={a} fill="#cb9968" stroke="#9d4d11" strokeWidth=".025"/></>:
+   kind==='window'||kind==='door'?<rect x={-a/2} y={-b/2} width={a} height={b} fill={kind==='window'?'#aed9fb':'#cb9968'} stroke="#47596b" strokeWidth=".025"/>:
    top[kind]?<image href={top[kind]} width={sx} height={sy} x={-sx/2} y={-sy/2} preserveAspectRatio="none" pointerEvents="none"/>:
    <rect x={-a/2} y={-b/2} width={a} height={b} fill={color}/>}
    <rect width={a+.06} height={b+.06} x={-a/2-.03} y={-b/2-.03} rx=".055" fill="transparent" className={selected===o.id?'selected':''}/>
    </g>
+   {entrance&&<g className="planEntranceStatus" data-open={entranceOpen} pointerEvents="none"
+    transform={`translate(${-.88*Math.sin(doorAngle)} ${.88*Math.cos(doorAngle)})`}>
+    <rect x="-1.13" y="-.15" width="2.26" height=".30" rx=".09"/>
+    <text textAnchor="middle" dominantBaseline="central">{entranceLabel(entranceOpen)}</text>
+   </g>}
    {labels&&d&&<text className="caption" pointerEvents="none" y={b/2+.22}>{o.name} · {summary(d)}</text>}
   </g>
  }
@@ -99,7 +111,13 @@ export function Board({plan,types,select,selected,draw,edit,change,add,stop,deco
  })
  return <div className="canvas">
  <svg ref={svg} viewBox={box.join(' ')} className={'map '+(draw?'draw':'')} onPointerDown={down} onPointerMove={move}
- onPointerUp={()=>{if(preview)change(preview);live(null);setPreview(undefined);gesture.current=undefined}}
+ onPointerUp={()=>{
+  const current=gesture.current
+  if(preview)change(preview)
+  // Opening the properties sidebar changes the map size, so select after dragging.
+  if(edit&&current&&(current.id||selected))select(current.id)
+  live(null);setPreview(undefined);gesture.current=undefined
+ }}
  onPointerCancel={()=>{gesture.current=undefined;live(null);setPreview(undefined)}} onWheel={e=>zoom(e.deltaY>0?1.12:.89)}
  onContextMenu={e=>{e.preventDefault();setStart(undefined);stop()}}
  onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();add(e.dataTransfer.getData('text/plain'),at(e))}}>

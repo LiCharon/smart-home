@@ -23,7 +23,7 @@ nav button[aria-pressed=true]{background:white;box-shadow:0 2px 6px #223d6816}
 .save{background:var(--blue);color:#fff;padding:11px 17px;box-shadow:0 3px 7px #286be022;font-weight:600}
 .save:hover{background:#1856ce;color:white}
 
-main{height:calc(100dvh - 68px);align-items:stretch}
+main{height:calc(100dvh - 68px);min-height:510px;align-items:stretch}
 .rail,aside{border-right:1px solid var(--edge);overflow:auto;scrollbar-width:thin}
 .rail{padding:18px 9px;width:76px;flex:none}
 .rail button{flex-direction:column;font-size:12px;gap:6px;width:100%;margin-bottom:11px;padding:12px 0;border-radius:13px}

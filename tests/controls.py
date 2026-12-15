@@ -1,6 +1,6 @@
 """Verify confirmed controls and history in the floor plan and 3D view."""
 import tempfile
-from browser import server, sync_playwright, root, expect
+from browser import server, sync_playwright, root, expect, sign_in
 
 
 def check():
@@ -27,8 +27,7 @@ def check():
             return page.request.get(url+'/api/devices/lamp-01/state-logs?capability=brightness').json()
 
         page.goto(url)
-        page.locator('input').first.fill(password)
-        hit('进入我的家')
+        sign_in(page, password)
         hit('载入演示家庭')
         hit('控制与历史')
         expect(panel).to_contain_text('暂无确认记录')

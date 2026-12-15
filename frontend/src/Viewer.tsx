@@ -5,21 +5,22 @@ import {Vector3} from 'three'
 import {sizes} from './pics'
 import {Product} from './Product'
 import {B} from './Models'
-import {summary,useHome,type Plan,type Template} from './model'
+import {entranceLabel,summary,useHome,type Plan,type Template} from './model'
 type Props={plan:Plan;types:Template[];select:(id:string)=>void;selected:string}
 function Room({plan,types,select,night,overlay}:{night:boolean;overlay:RefObject<HTMLDivElement|null>}&Props){
  const devices=useHome(s=>s.snap.devices)
+ const entranceOpen=useHome(s=>s.snap.controls?.door)
  const w=Math.max(10,...plan.walls.flatMap(l=>[l.start[0],l.end[0]]),...plan.furniture.map(o=>o.x+o.width/2))
  const h=Math.max(8.5,...plan.walls.flatMap(l=>[l.start[1],l.end[1]]),...plan.furniture.map(o=>o.y+o.height/2))
  useFrame(({camera,size})=>{
   const occupied:number[][]=[]
-  for(const btn of overlay.current?.querySelectorAll('button')||[]){
+  for(const btn of overlay.current?.querySelectorAll<HTMLElement>('[data-item]')||[]){
    const o=plan.furniture.find(v=>v.id===btn.dataset.item)
    if(!o)continue
-   const v=new Vector3(o.x,types.find(t=>t.id===o.typeId)?.icon==='sensor'?.92:o.typeId==='curtain'?2.55:o.typeId==='ac'?2.3:2.75,o.y).project(camera)
+   const v=new Vector3(o.x,o.id==='entry'?2.25:types.find(t=>t.id===o.typeId)?.icon==='sensor'?.92:o.typeId==='curtain'?2.55:o.typeId==='ac'?2.3:o.typeId==='fridge'?1.86:o.typeId==='humidifier'?.49:o.typeId==='dehumidifier'?.64:2.75,o.y).project(camera)
    const x=(1+v.x)*size.width/2
    let y=(1-v.y)*size.height/2
-   const full=!!btn.closest('.controlDesk')
+   const full=o.id==='entry'||!!btn.closest('.controlDesk')
    const w=full?btn.offsetWidth+3:16,h=full?btn.offsetHeight+3:16
    while(occupied.some(([a,b,width,height])=>Math.abs(a-x)<(w+width)/2&&Math.abs(b-y)<(h+height)/2))y-=h
    occupied.push([x,y,w,h])
@@ -41,7 +42,7 @@ function Room({plan,types,select,night,overlay}:{night:boolean;overlay:RefObject
   const d=devices.find(v=>v.id===o.deviceId),t=types.find(q=>q.id===o.typeId)
   const kind=t?.icon||o.typeId,dim=sizes[kind]
   return <group key={o.id} position={[o.x,0,o.y]} rotation={[0,-o.rotation*Math.PI/180,0]} scale={[o.width/(dim?.[0]||1),1,o.height/(dim?.[1]||1)]} onClick={e=>{e.stopPropagation();if(e.delta<5)select(o.id)}}>
-   {dim?<Product kind={kind} state={d?.state}/>:<B p={[0,.25,0]} s={[1,.5,1]} c={t?.color}/>}
+   {dim?<Product kind={kind} state={o.id==='entry'?{open:!!entranceOpen}:d?.state}/>:<B p={[0,.25,0]} s={[1,.5,1]} c={t?.color}/>}
   </group>
  })}
  <OrbitControls makeDefault target={[w/2,.86,h/2]} maxPolarAngle={1.43} enableDamping={false} minZoom={6} maxZoom={340}/>
@@ -49,10 +50,15 @@ function Room({plan,types,select,night,overlay}:{night:boolean;overlay:RefObject
 }
 export default function Viewer(props:Props){
  const overlay=useRef<HTMLDivElement>(null),devices=useHome(s=>s.snap.devices)
+ const entranceOpen=useHome(s=>s.snap.controls?.door)
  const [night,setNight]=useState(false),[reset,setReset]=useState(0)
  return <div className={'canvas '+(night?'night':'')}><Canvas key={reset} orthographic frameloop="demand" shadows camera={{position:[11,12,17],near:.1,far:160}}><Room {...props} night={night} overlay={overlay}/></Canvas>
  <div ref={overlay} className="overlay">{props.plan.furniture.map(o=>{
   const d=devices.find(v=>v.id===o.deviceId)
+  if(o.id==='entry'&&(props.types.find(t=>t.id===o.typeId)?.icon||o.typeId)==='door')
+   return <span key={o.id} data-item={o.id} className="doorPin" data-open={entranceOpen} aria-live="polite">
+    入户门 · {entranceLabel(entranceOpen)}
+   </span>
   return d?<button key={o.id} data-item={o.id} className={'pin '+(props.selected===o.id?'active':'')} onClick={()=>props.select(o.id)}>{o.name} · {summary(d)}</button>:null
  })}</div>
  <div className="zoom"><button onClick={()=>setNight(!night)}>{night?'切到日间':'切到傍晚'}</button><button onClick={()=>setReset(reset+1)}>复位视角</button></div></div>

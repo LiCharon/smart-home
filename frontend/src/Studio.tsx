@@ -15,9 +15,9 @@ const modes=[[LayoutGrid,'平面图'],[Box,'三维'],[Columns2,'分屏']] as con
 type Props={
  plan:Plan;types:Template[];selected:string;pick:(k:string)=>void;room:string;setRoom:(k:string)=>void
  roomOptions:ReactNode;newRoom:()=>Promise<void>;change:(p:Plan)=>void;dirty:boolean;save:()=>void
- saving:boolean;close:()=>void;cancel:()=>void;inventory:()=>void;undo?:()=>void;redo?:()=>void;demo?:()=>void
+ saving:boolean;close:()=>void;cancel:()=>void;inventory:()=>void;manage:()=>void;undo?:()=>void;redo?:()=>void;demo?:()=>void
 }
-export function Studio({plan,types,selected,pick,room,setRoom,roomOptions,newRoom,change,dirty,save,saving,close,cancel,inventory,undo,redo,demo}:Props){
+export function Studio({plan,types,selected,pick,room,setRoom,roomOptions,newRoom,change,dirty,save,saving,close,cancel,inventory,manage,undo,redo,demo}:Props){
  const [highlight,highlightArea]=useState<number>()
  const [draft,live]=useState<Plan|null>(null)
  const faces=useMemo(()=>regions(plan.walls),[plan.walls])
@@ -26,7 +26,7 @@ export function Studio({plan,types,selected,pick,room,setRoom,roomOptions,newRoo
  const ds=snap.devices
  useEffect(()=>highlightArea(undefined),[plan.walls,mode,measures])
  const item=plan.furniture.find(o=>o.id===selected),wall=selected.startsWith('wall:')?Number(selected.split(':')[1]):-1
- const active=panel===1,show=panel>=2,small=mode===0&&mini&&!focus
+ const active=panel===1,show=panel>=2||!!item,small=mode===0&&mini&&!focus
  const {style,grip}=useSizing(show&&!focus)
  const current=ds.find(d=>d.id===item?.deviceId)
  function rail(i:number){if(i===1&&mode===1)view(0);pick('');open(i);query('')}
@@ -77,13 +77,14 @@ export function Studio({plan,types,selected,pick,room,setRoom,roomOptions,newRoo
  </>:wall>=0?<><h3>墙体 {wall+1}</h3><form key={JSON.stringify(plan.walls[wall])} onSubmit={e=>{e.preventDefault();length(Number(new FormData(e.currentTarget).get('length')))}}><label>长度 m<input type="number" name="length" required min=".01" step=".01" defaultValue={Math.hypot(plan.walls[wall].start[0]-plan.walls[wall].end[0],plan.walls[wall].start[1]-plan.walls[wall].end[1]).toFixed(2)}/></label><button className="save">应用长度</button></form><p>固定起点，沿原方向调整终点。相邻墙体保持原位。</p><button className="red row" onClick={remove}><Trash2/>删除这段墙</button></>:panel===4?<><button onClick={inventory}>打开物品清单与导入导出</button>{plan.furniture.map(o=><button key={o.id} className="entry" onClick={()=>pick(o.id)}><img src={image(o)}/>{o.name}<ChevronRight/></button>)}</>:<>
  <div className="roomChoice"><select aria-label="布放房间" value={room} onChange={e=>setRoom(e.target.value)}>{roomOptions}</select><button onClick={()=>newRoom().catch(report)}>＋ 房间</button></div>
  <div className="search"><Search/><input value={q} placeholder={panel===3?'搜索设备':'搜索家具'} onChange={e=>query(e.target.value)}/></div>
- <div className="caption2">{panel===3?'模拟设备':'全部家具'} · {results.length}<small>点击或拖入</small></div>
+ <div className="caption2">{panel===3?'模拟设备':'普通家具与门窗'} · {results.length}<small>点击或拖入</small></div>
  <div className="library">{results.map(t=><button key={t.id} title={'拖放或点击添加'+t.name} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',t.id)} onClick={()=>add(t.id,[1.5+plan.furniture.length%4*2,1.4+Math.floor(plan.furniture.length/4)%4*1.8])}><img draggable={false} src={thumbs[t.icon]||mark}/><b>{t.name}</b><small>{t.width} × {t.height} m</small></button>)}</div>{!results.length&&<p>没有匹配的物品，请换个名称。</p>}</>}</aside>
  return <div style={style as React.CSSProperties} inert={saving} className={'studio mode'+mode+(focus?' focus':'')}>
  <header><div className="brand"><img src={mark} alt=""/>栖居</div><span className="divider"/><b>我的家</b><small title="按墙体中心线计算">{faces.length===1?faces[0].area.toFixed(2)+' m²':faces.length?faces.length+' 个闭合区':'未闭合'}</small>
  <nav>{modes.map(([I,n],i)=><button key={n} aria-pressed={mode===i} onClick={()=>{view(i);if(active)open(0)}}><I/>{n}</button>)}</nav>
 
  <div className="right"><small>{dirty?'未保存':'版本 '+plan.version}</small>
+ <button onClick={manage}>成员管理</button>
  {demo&&<button onClick={demo}>载入演示家庭</button>}
  <button title="导出物品" onClick={()=>download(plan)}><Download/></button>
  <button onClick={cancel}>{dirty?'重新加载':plan.version?'返回控制':'重新加载'}</button>
@@ -101,7 +102,7 @@ export function Studio({plan,types,selected,pick,room,setRoom,roomOptions,newRoo
  {mode!==1&&<div className="drawing"><Board {...common} plan={plan} change={change} edit add={add} draw={active} stop={()=>open(0)} {...{live,decor,measures,labels,tools,highlight}}/></div>}
  {mode===2&&grip('split')}
  {(mode!==0||small)&&<div className={'viewer'+(small?' mini':'')}>{small&&<div className="miniTitle"><Box/>三维预览<button title="放大预览" onClick={()=>view(1)}><Maximize2/></button><button title="关闭小窗" onClick={()=>peek(false)}><X/></button></div>}<Suspense fallback={<p>载入三维空间…</p>}><Viewer {...common} plan={draft||plan}/></Suspense>{small&&grip('preview')}</div>}
- {selected&&!show&&!focus&&<button className="banner" onClick={()=>open(2)}>编辑属性 · {item?.name||'墙体'}<ChevronRight/></button>}
+ {wall>=0&&!show&&!focus&&<button className="banner" onClick={()=>open(2)}>编辑属性 · 墙体<ChevronRight/></button>}
  {active&&<div className="banner">依次点击墙体端点　·　Esc 结束</div>}
  </div></main></div>
 }
