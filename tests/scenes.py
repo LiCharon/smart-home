@@ -1,6 +1,9 @@
 """Check the scenes screen against a temporary demo household in Edge."""
+import sqlite3
 import tempfile
-from browser import server, sync_playwright, root, expect
+from contextlib import closing
+from pathlib import Path
+from browser import server, sync_playwright, root, expect, sign_in
 
 
 def check():
@@ -33,8 +36,7 @@ def check():
             return next(d for d in ds if d['id']=='lamp-01')['state']['power']
 
         page.goto(url)
-        page.locator('input').first.fill(password)
-        hit('进入我的家')
+        sign_in(page, password)
         hit('载入演示家庭')
         hit('场景与环境')
         expect(page.locator('.noRuns')).to_contain_text('暂无执行记录')
@@ -46,21 +48,34 @@ def check():
         hit('夏日傍晚')
         sample()
         assert latest()['indoor']==32
+        with closing(sqlite3.connect(Path(folder)/'test.sqlite')) as conn:
+            with conn:
+                conn.execute('UPDATE environment_logs SET time=time-135')
         hit('回家')
         expect(outcome).to_have_text('执行中')
         expect(page.get_by_role('button',name='离家',exact=True)).to_be_disabled()
         expect(outcome).to_have_text('成功')
         expect(page.locator('.basis')).to_contain_text('目标 26°C')
+        expect(page.locator('.basis')).to_contain_text('沿用上次有效模拟采样')
         expect(page.locator('.steps')).to_contain_text('空调 · 设为 26 °C')
-        expect(page.locator('.result.success')).to_have_count(6)
+        expect(page.locator('.steps')).to_contain_text('色温 4200 K')
+        expect(page.locator('.result.success')).to_have_count(7)
         first=history.input_value()
         shot('home')
+        hit('晚间')
+        expect(history.locator('option:checked')).to_contain_text('晚间')
+        expect(outcome).to_have_text('成功')
+        expect(page.locator('.steps')).to_contain_text('亮度 55%')
+        expect(page.locator('.steps')).to_contain_text('色温 3200 K')
+        expect(page.locator('.steps')).to_contain_text('开度 0%')
         page.get_by_label('读数有效').uncheck()
         sample()
         hit('睡眠')
         expect(outcome).to_have_text('部分完成')
-        expect(page.locator('.result.skipped')).to_contain_text('环境读数缺失')
-        expect(page.locator('.result.success')).to_have_count(3)
+        expect(page.locator('.result.skipped')).to_contain_text('最近一次环境读数被标记为无效')
+        expect(page.locator('.steps')).to_contain_text('客厅灯 · 关闭')
+        expect(page.locator('.steps')).to_contain_text('色温 2700 K')
+        expect(page.locator('.result.success')).to_have_count(9)
         shot('skip')
         history.select_option(first)
         expect(page.locator('.basis')).to_contain_text('目标 26°C')
@@ -103,7 +118,7 @@ def check():
         hit('场景与环境')
         expect(page.locator('.held')).to_contain_text('客厅灯')
         sample()
-        expect(page.locator('.result.skipped').first).to_contain_text('手动接管中')
+        expect(page.locator('.result.skipped')).to_contain_text('手动接管中')
         expect(outcome).to_have_text('跳过')
         expect(page.locator('.autoReason')).to_contain_text('跳过')
         assert not lamp()

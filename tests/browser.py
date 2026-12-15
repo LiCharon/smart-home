@@ -1,10 +1,10 @@
 """Run after building frontend. Requires Playwright and the local Edge browser."""
 import os
+import json
 import socket
 import subprocess
 import tempfile
 import time
-import secrets
 from pathlib import Path
 from contextlib import contextmanager
 from urllib.request import urlopen
@@ -14,14 +14,20 @@ root=Path(__file__).resolve().parents[1]
 python=root/('backend/.venv/Scripts/python.exe' if os.name=='nt' else 'backend/.venv/bin/python')
 
 
+def sign_in(page, password, username='admin'):
+    page.get_by_label('成员账号', exact=True).fill(username)
+    page.get_by_label('账号密码', exact=True).fill(password)
+    page.get_by_role('button', name='进入我的家', exact=True).click()
+
+
 @contextmanager
 def server(folder, project=root):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0))
         port=str(sock.getsockname()[1])
     url='http://127.0.0.1:'+port
-    password=secrets.token_urlsafe()
-    env=dict(os.environ,HOME_DB=str(Path(folder)/'test.sqlite'),HOME_DEMO='1',HOME_PORT=port,HOME_PASSWORD=password)
+    database=Path(folder)/'test.sqlite'
+    env=dict(os.environ,HOME_DB=str(database),HOME_DEMO='1',HOME_PORT=port)
     executable=python
     if os.name=='nt':
         executable=subprocess.check_output([python,'-c','import sys; print(sys._base_executable)'],text=True).strip()
@@ -34,7 +40,8 @@ def server(folder, project=root):
                 break
             except OSError:
                 time.sleep(.1)
-        yield url,password
+        credentials=json.loads(database.with_suffix('.initial-accounts.json').read_text(encoding='utf8'))
+        yield url,credentials['admin']['password']
     finally:
         proc.terminate()
         proc.wait()
@@ -58,8 +65,7 @@ def check():
             page.set_default_timeout(7000)
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.goto(url)
-            page.locator('input').first.fill(pwd)
-            hit('进入我的家')
+            sign_in(page, pwd)
             page.locator('.map, .dashboard').first.wait_for()
             if page.locator('.dashboard').count():
                 hit('平面图')

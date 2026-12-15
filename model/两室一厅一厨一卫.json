@@ -1,0 +1,680 @@
+{
+  "formatVersion": 1,
+  "kind": "qiju-layout",
+  "sourceBackup": "湿度设备布放前备份-v8-20261215-143503.json",
+  "rooms": [
+    {
+      "id": "living-room",
+      "name": "客厅"
+    },
+    {
+      "id": "master",
+      "name": "主卧"
+    },
+    {
+      "id": "second",
+      "name": "次卧"
+    },
+    {
+      "id": "kitchen",
+      "name": "厨房"
+    },
+    {
+      "id": "bath",
+      "name": "卫生间"
+    }
+  ],
+  "plan": {
+    "version": 9,
+    "walls": [
+      {
+        "start": [
+          0.0,
+          0.0
+        ],
+        "end": [
+          10.5,
+          0.0
+        ]
+      },
+      {
+        "start": [
+          10.5,
+          7.6
+        ],
+        "end": [
+          0.0,
+          7.6
+        ]
+      },
+      {
+        "start": [
+          0.0,
+          7.6
+        ],
+        "end": [
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "start": [
+          4.15,
+          0.0
+        ],
+        "end": [
+          4.15,
+          7.6
+        ]
+      },
+      {
+        "start": [
+          0.0,
+          3.8
+        ],
+        "end": [
+          4.15,
+          3.8
+        ]
+      },
+      {
+        "start": [
+          4.15,
+          2.75
+        ],
+        "end": [
+          10.5,
+          2.75
+        ]
+      },
+      {
+        "start": [
+          6.85,
+          0.0
+        ],
+        "end": [
+          6.85,
+          2.75
+        ]
+      },
+      {
+        "start": [
+          10.5,
+          0.0
+        ],
+        "end": [
+          10.5,
+          2.75
+        ]
+      },
+      {
+        "start": [
+          10.5,
+          2.75
+        ],
+        "end": [
+          10.5,
+          3.2
+        ]
+      },
+      {
+        "start": [
+          10.5,
+          4.2
+        ],
+        "end": [
+          10.5,
+          7.6
+        ]
+      }
+    ],
+    "furniture": [
+      {
+        "id": "main-bed",
+        "typeId": "bed",
+        "roomId": "master",
+        "name": "主卧双人床",
+        "x": 2.05,
+        "y": 1.5,
+        "rotation": 0.0,
+        "width": 1.8,
+        "height": 2.0,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "main-window",
+        "typeId": "window",
+        "roomId": "master",
+        "name": "主卧西窗",
+        "x": 0.0,
+        "y": 1.9,
+        "rotation": 90.0,
+        "width": 1.8,
+        "height": 0.14,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "main-door",
+        "typeId": "door",
+        "roomId": "master",
+        "name": "主卧门",
+        "x": 4.15,
+        "y": 3.1,
+        "rotation": 90.0,
+        "width": 0.85,
+        "height": 0.14,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "furniture-11",
+        "typeId": "lamp",
+        "roomId": "master",
+        "name": "主卧吊灯",
+        "x": 2.06,
+        "y": 2.82,
+        "rotation": 0.0,
+        "width": 0.4,
+        "height": 0.4,
+        "deviceId": "lamp-d5bb5f133cb543869d354e3f0790a222",
+        "unbound": false
+      },
+      {
+        "id": "furniture-12",
+        "typeId": "ac",
+        "roomId": "master",
+        "name": "主卧空调",
+        "x": 3.05,
+        "y": 0.2,
+        "rotation": 0.0,
+        "width": 1.34,
+        "height": 0.35,
+        "deviceId": "ac-7ebc00567d7849fd97a2701a8f289f4e",
+        "unbound": false
+      },
+      {
+        "id": "furniture-13",
+        "typeId": "curtain",
+        "roomId": "master",
+        "name": "主卧窗帘",
+        "x": 0.15,
+        "y": 1.9,
+        "rotation": 90.0,
+        "width": 1.9,
+        "height": 0.16,
+        "deviceId": "curtain-ab54a6a43ad84f33824bf3d8b86caa7a",
+        "unbound": false
+      },
+      {
+        "id": "second-bed",
+        "typeId": "bed",
+        "roomId": "second",
+        "name": "次卧双人床",
+        "x": 1.25,
+        "y": 5.45,
+        "rotation": 270.0,
+        "width": 1.45,
+        "height": 2.0,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "second-window",
+        "typeId": "window",
+        "roomId": "second",
+        "name": "次卧西窗",
+        "x": 0.0,
+        "y": 6.52,
+        "rotation": 90.0,
+        "width": 1.65,
+        "height": 0.14,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "second-door",
+        "typeId": "door",
+        "roomId": "second",
+        "name": "次卧门",
+        "x": 4.15,
+        "y": 4.55,
+        "rotation": 90.0,
+        "width": 0.82,
+        "height": 0.14,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "furniture-15",
+        "typeId": "lamp",
+        "roomId": "second",
+        "name": "次卧吊灯",
+        "x": 2.36,
+        "y": 5.96,
+        "rotation": 0.0,
+        "width": 0.4,
+        "height": 0.4,
+        "deviceId": "lamp-52c02b9b771544ebaf32da305fb740f6",
+        "unbound": false
+      },
+      {
+        "id": "furniture-08",
+        "typeId": "curtain",
+        "roomId": "second",
+        "name": "次卧窗帘",
+        "x": 0.15,
+        "y": 6.52,
+        "rotation": 90.0,
+        "width": 1.75,
+        "height": 0.16,
+        "deviceId": "curtain-973ce181aa2e465097c7490d06603f28",
+        "unbound": false
+      },
+      {
+        "id": "second-plant",
+        "typeId": "plant",
+        "roomId": "second",
+        "name": "次卧绿植",
+        "x": 0.48,
+        "y": 7.06,
+        "rotation": 0.0,
+        "width": 0.5,
+        "height": 0.5,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "kitchen-counter",
+        "typeId": "counter",
+        "roomId": "kitchen",
+        "name": "厨房整体橱柜",
+        "x": 8.67,
+        "y": 0.41,
+        "rotation": 0.0,
+        "width": 2.7,
+        "height": 0.63,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "kitchen-window",
+        "typeId": "window",
+        "roomId": "kitchen",
+        "name": "厨房北窗",
+        "x": 8.7,
+        "y": 0.0,
+        "rotation": 0.0,
+        "width": 1.35,
+        "height": 0.14,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "kitchen-door",
+        "typeId": "door",
+        "roomId": "kitchen",
+        "name": "厨房门",
+        "x": 7.68,
+        "y": 2.75,
+        "rotation": 180.0,
+        "width": 0.82,
+        "height": 0.14,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "kitchen-lamp",
+        "typeId": "lamp",
+        "roomId": "kitchen",
+        "name": "厨房吊灯",
+        "x": 8.76,
+        "y": 1.44,
+        "rotation": 0.0,
+        "width": 0.4,
+        "height": 0.4,
+        "deviceId": "lamp-e933462fada2402c8c2c595e05f9c1e5",
+        "unbound": false
+      },
+      {
+        "id": "bath-tub",
+        "typeId": "tub",
+        "roomId": "bath",
+        "name": "卫生间浴缸",
+        "x": 4.66,
+        "y": 1.18,
+        "rotation": 90.0,
+        "width": 1.55,
+        "height": 0.72,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "bath-vanity",
+        "typeId": "vanity",
+        "roomId": "bath",
+        "name": "卫生间洗手台",
+        "x": 6.22,
+        "y": 0.42,
+        "rotation": 0.0,
+        "width": 0.91,
+        "height": 0.54,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "bath-window",
+        "typeId": "window",
+        "roomId": "bath",
+        "name": "卫生间北窗",
+        "x": 5.48,
+        "y": 0.0,
+        "rotation": 0.0,
+        "width": 0.78,
+        "height": 0.14,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "bath-door",
+        "typeId": "door",
+        "roomId": "bath",
+        "name": "卫生间门",
+        "x": 5.51,
+        "y": 2.75,
+        "rotation": 180.0,
+        "width": 0.75,
+        "height": 0.14,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "furniture-17",
+        "typeId": "lamp",
+        "roomId": "bath",
+        "name": "卫生间吊灯",
+        "x": 5.52,
+        "y": 1.45,
+        "rotation": 0.0,
+        "width": 0.4,
+        "height": 0.4,
+        "deviceId": "lamp-f204d9311b2e416aac2b49281d669d3a",
+        "unbound": false
+      },
+      {
+        "id": "entry",
+        "typeId": "door",
+        "roomId": "living-room",
+        "name": "入户门",
+        "x": 10.5,
+        "y": 3.7,
+        "rotation": 90.0,
+        "width": 0.95,
+        "height": 0.14,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "living-window",
+        "typeId": "window",
+        "roomId": "living-room",
+        "name": "客厅南窗",
+        "x": 8.42,
+        "y": 7.6,
+        "rotation": 0.0,
+        "width": 2.3,
+        "height": 0.14,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "living-curtain",
+        "typeId": "curtain",
+        "roomId": "living-room",
+        "name": "客厅窗帘",
+        "x": 8.42,
+        "y": 7.45,
+        "rotation": 180.0,
+        "width": 2.35,
+        "height": 0.16,
+        "deviceId": "curtain-abe9e273a3e54e6d87a7ab8235680eec",
+        "unbound": false
+      },
+      {
+        "id": "living-sofa",
+        "typeId": "sofa",
+        "roomId": "living-room",
+        "name": "客厅三人沙发",
+        "x": 8.35,
+        "y": 6.68,
+        "rotation": 180.0,
+        "width": 2.68,
+        "height": 1.04,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "living-table",
+        "typeId": "table",
+        "roomId": "living-room",
+        "name": "客厅茶几",
+        "x": 8.36,
+        "y": 5.53,
+        "rotation": 0.0,
+        "width": 1.42,
+        "height": 0.76,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "living-tv",
+        "typeId": "tv",
+        "roomId": "living-room",
+        "name": "客厅电视柜",
+        "x": 8.36,
+        "y": 4.38,
+        "rotation": 90.0,
+        "width": 0.5,
+        "height": 2.0,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "living-chair",
+        "typeId": "chair",
+        "roomId": "living-room",
+        "name": "客厅单人椅",
+        "x": 6.1,
+        "y": 6.38,
+        "rotation": 130.0,
+        "width": 0.9,
+        "height": 0.94,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "living-plant",
+        "typeId": "plant",
+        "roomId": "living-room",
+        "name": "客厅绿植",
+        "x": 9.98,
+        "y": 7.03,
+        "rotation": 0.0,
+        "width": 0.65,
+        "height": 0.65,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "furniture-06",
+        "typeId": "ac",
+        "roomId": "living-room",
+        "name": "客厅空调",
+        "x": 9.48,
+        "y": 7.32,
+        "rotation": 180.0,
+        "width": 1.34,
+        "height": 0.35,
+        "deviceId": "ac-07287ae0d0b947a9aadcebc37ab30416",
+        "unbound": false
+      },
+      {
+        "id": "furniture-01",
+        "typeId": "lamp",
+        "roomId": "living-room",
+        "name": "客厅灯",
+        "x": 8.31,
+        "y": 5.54,
+        "rotation": 0.0,
+        "width": 0.4,
+        "height": 0.4,
+        "deviceId": "lamp-01",
+        "unbound": false
+      },
+      {
+        "id": "furniture-09",
+        "typeId": "sensor",
+        "roomId": "living-room",
+        "name": "客厅温湿度计",
+        "x": 4.47,
+        "y": 5.61,
+        "rotation": 0.0,
+        "width": 0.36,
+        "height": 0.36,
+        "deviceId": "sensor-91e23728a2814dc3a6322b0b5b4b5406",
+        "unbound": false
+      },
+      {
+        "id": "dining-chair-n",
+        "typeId": "seat",
+        "roomId": "living-room",
+        "name": "餐区北侧餐椅",
+        "x": 5.67,
+        "y": 3.35,
+        "rotation": 0.0,
+        "width": 0.54,
+        "height": 0.54,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "dining-chair-s",
+        "typeId": "seat",
+        "roomId": "living-room",
+        "name": "餐区南侧餐椅",
+        "x": 5.67,
+        "y": 4.7,
+        "rotation": 180.0,
+        "width": 0.54,
+        "height": 0.54,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "toilet",
+        "typeId": "toilet",
+        "roomId": "bath",
+        "name": "卫生间马桶",
+        "x": 6.18,
+        "y": 1.56,
+        "rotation": 90.0,
+        "width": 0.72,
+        "height": 1.1,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "fridge",
+        "typeId": "fridge",
+        "roomId": "kitchen",
+        "name": "厨房冰箱",
+        "x": 9.95,
+        "y": 2.1,
+        "rotation": 90.0,
+        "width": 0.7,
+        "height": 0.72,
+        "deviceId": "fridge-e61882b036d847de877e836cc1396cd1",
+        "unbound": false
+      },
+      {
+        "id": "dining-table",
+        "typeId": "dining-table",
+        "roomId": "living-room",
+        "name": "餐区餐桌",
+        "x": 5.67,
+        "y": 4.02,
+        "rotation": 0.0,
+        "width": 1.15,
+        "height": 0.72,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "wardrobe",
+        "typeId": "wardrobe",
+        "roomId": "master",
+        "name": "主卧衣柜",
+        "x": 3.73,
+        "y": 1.14,
+        "rotation": 90.0,
+        "width": 1.6,
+        "height": 0.6,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "desk",
+        "typeId": "desk",
+        "roomId": "second",
+        "name": "次卧书桌",
+        "x": 3.28,
+        "y": 6.85,
+        "rotation": 0.0,
+        "width": 1.1,
+        "height": 0.52,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "shoe-cabinet",
+        "typeId": "shoe-cabinet",
+        "roomId": "living-room",
+        "name": "入户鞋柜",
+        "x": 10.14,
+        "y": 4.8,
+        "rotation": 90.0,
+        "width": 0.9,
+        "height": 0.32,
+        "deviceId": null,
+        "unbound": false
+      },
+      {
+        "id": "humidifier",
+        "typeId": "humidifier",
+        "roomId": "master",
+        "name": "主卧加湿器",
+        "x": 0.6,
+        "y": 2.68,
+        "rotation": 0.0,
+        "width": 0.28,
+        "height": 0.28,
+        "deviceId": "humidifier-7209313ce9c943618e7fe150c63e3e24",
+        "unbound": false
+      },
+      {
+        "id": "dehumidifier",
+        "typeId": "dehumidifier",
+        "roomId": "living-room",
+        "name": "客厅除湿器",
+        "x": 4.58,
+        "y": 6.38,
+        "rotation": 0.0,
+        "width": 0.4,
+        "height": 0.3,
+        "deviceId": "dehumidifier-fc11be16147144f084f80661f291cd54",
+        "unbound": false
+      }
+    ]
+  }
+}

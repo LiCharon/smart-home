@@ -1,0 +1,21 @@
+.adminPage{max-width:1100px;margin:24px auto;padding:0 20px 24px}
+.adminPage section,.guestDevices li{padding:18px 22px;background:#fff;border:1px solid #dce7e3;border-radius:12px;margin:14px 0}
+.memberSettings{display:grid;grid-template-columns:minmax(17rem,1fr) minmax(0,2fr);align-items:start;gap:14px}
+.memberSettings>h1,.memberSettings>p,.memberSettings>section:first-of-type{grid-column:1/-1}
+.memberSettings>h1,.memberSettings>p,.memberSettings>section{margin:0;min-width:0}
+@media(max-width:800px){.memberSettings{grid-template-columns:minmax(0,1fr)}}
+.adminPage form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:12px 0}
+.adminPage form label{display:grid;gap:4px}
+.adminPage form .check{display:flex;align-items:center;min-height:36px}
+.adminPage input:not([type=checkbox]),.adminPage select{min-width:9rem;max-width:100%;border:1px solid #9cb7af;border-radius:6px;padding:.45rem .55rem}
+.adminPage input[type=number]{width:9rem}
+.adminPage article{padding:.8rem 0;border-top:1px solid #dce7e3}
+.adminPage article h3{margin:.1rem 0}
+.auditTable{overflow:auto}
+.auditTable table{width:100%;border-collapse:collapse}
+.auditTable td:nth-child(3){overflow-wrap:anywhere}
+.auditTable td,.auditTable th{text-align:left;padding:.6rem;border-bottom:1px solid #dce7e3}
+.guestDevices{list-style:none;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.guestDevices li{margin:0;display:grid;gap:6px}
+.homeHeader{height:auto;min-height:68px;flex-wrap:wrap;padding-block:8px}
+.homeHeader nav{flex-wrap:wrap}

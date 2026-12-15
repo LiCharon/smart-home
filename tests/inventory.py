@@ -3,7 +3,7 @@ import json
 import shutil
 import tempfile
 from pathlib import Path
-from browser import server, sync_playwright, root, expect
+from browser import server, sync_playwright, root, expect, sign_in
 
 
 def check():
@@ -29,7 +29,8 @@ def check():
             page.screenshot(path=str(root/'runtime'/(name+'.png')))
 
         page.goto(url)
-        field=page.get_by_label('家庭口令',exact=True)
+        page.get_by_label('成员账号',exact=True).fill('admin')
+        field=page.get_by_label('账号密码',exact=True)
         field.wait_for()
         shot('entry')
         assert page.request.get(url+'/api/floor-plan').status==401
@@ -37,7 +38,7 @@ def check():
         hit('显示口令')
         expect(field).to_have_attribute('type','text')
         hit('进入我的家')
-        expect(page.get_by_role('alert')).to_contain_text('口令错误')
+        expect(page.get_by_role('alert')).to_contain_text('账号或密码错误')
         expect(field).to_have_attribute('type','password')
         field.fill(password)
         hit('进入我的家')
@@ -125,8 +126,7 @@ def configured_lamp():
             page=browser.new_page(viewport={'width':1366,'height':768})
             page.set_default_timeout(8000)
             page.goto(url)
-            page.locator('input').first.fill(password)
-            page.get_by_role('button',name='进入我的家').click()
+            sign_in(page, password)
             page.get_by_role('button',name='设备',exact=True).click()
             page.get_by_title('拖放或点击添加台灯').click()
             page.get_by_role('button',name='保存布局').click()

@@ -1,7 +1,8 @@
 import asyncio
-from ..data import equipment
+from ..data import equipment, house_controls
 from ..data.db import db, now, dump, emit, require, config
 from ..devices.simulator import execute
+from ..policy.humidity import OPPOSITE
 
 tasks=set()
 
@@ -18,14 +19,17 @@ def report(c,did,changes):
     emit(c,'state.updated',did)
 
 
-def submit(did,cap,value,rid,source='manual'):
-    with db() as c:
+def submit(did,cap,value,rid,source='manual',member_id=None):
+    with db(write=True) as c:
         old=equipment.command(c,rid)
         if old:
-            require((old['device'],old['capability'],old['value'])==(did,cap,dump(value)),
+            require((old['device'],old['capability'],old['value'],old['member_id'])==
+                    (did,cap,dump(value),member_id),
                     '请求编号已用于其他命令',409)
             return dict(old),None
-        d=next((d for d in equipment.devices(c) if d['id']==did),None)
+        require(house_controls.powered(c),'总闸已断电',409)
+        devices=equipment.devices(c)
+        d=next((d for d in devices if d['id']==did),None)
         require(d,'设备不存在',404)
         rule=config()['capabilities'][d['type']].get(cap)
         valid=type(rule)==bool and type(value)==bool
@@ -36,8 +40,12 @@ def submit(did,cap,value,rid,source='manual'):
         if source=='manual':
             equipment.set_hold(c,did,now()+config()['automation']['holdSeconds'])
         else:
-            require(d['hold']<=now(),'手动接管中',409)
-        equipment.insert_command(c,rid,did,cap,value,source)
+            require(not equipment.held(d),'手动接管中',409)
+            if source=='adaptive' and cap=='power' and value is True and d['type'] in OPPOSITE:
+                require(not any(other['furnitureId'] and other['type']==OPPOSITE[d['type']]
+                                and other['state']['power'] for other in devices),
+                        '另一台湿度设备仍在运行',409)
+        equipment.insert_command(c,rid,did,cap,value,source,member_id)
         emit(c,'command.updated',rid)
     return dict(id=rid,status='pending'),launch(finish(did,cap,value,rid,d['fault']))
 

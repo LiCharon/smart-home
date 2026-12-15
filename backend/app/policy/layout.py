@@ -1,7 +1,7 @@
 from uuid import uuid4
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Annotated
-from ..data import homes, equipment
+from ..data import homes, equipment, settings
 from ..data.db import require, emit, config
 
 Id = Annotated[str,Field(pattern=r'^[a-zA-Z0-9_-]{1,80}$')]
@@ -53,7 +53,7 @@ def save(c, plan):
     require(homes.update_walls(c,plan.baseVersion,[w.model_dump() for w in plan.walls]),
             '布局已被其他页面修改。请先导出草稿，再重新加载。',409)
     require(all(w.start!=w.end for w in plan.walls),'墙体长度必须大于零')
-    types = {t['id']:t for t in config()['furniture']}
+    types = {t['id']:t for t in settings.current(c)['furniture']}
     rooms = {r['id'] for r in homes.rooms(c)}
     existing = equipment.device_types(c)
     ids, bound = set(), set()

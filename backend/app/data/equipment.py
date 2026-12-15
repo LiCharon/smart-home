@@ -1,5 +1,6 @@
 """Device rows, confirmed state, history and command storage."""
 from .db import dump, load, now
+from .house_controls import powered
 
 
 def create(c, did, kind, room, name, state):
@@ -22,7 +23,18 @@ def remove(c, did):
 def devices(c):
     rows=c.execute("""SELECT d.*,s.value,s.version,s.updated,s.sync,f.id AS furnitureId
         FROM devices d JOIN device_states s ON s.device=d.id LEFT JOIN furniture f ON f.device=d.id""")
-    return [dict(**dict(r),state=load(r['value']),online=r['fault']!='offline') for r in rows]
+    available = powered(c)
+    time = now()
+    devices = []
+    for row in rows:
+        state = load(row['value'])
+        if not available and 'power' in state:
+            state['power'] = False
+        devices.append(dict(row)|{
+            'state':state,'online':available and row['fault']!='offline',
+            'hold':row['hold'] if row['hold']>time else 0,'hold_pinned':bool(row['hold_pinned']),
+        })
+    return devices
 
 
 def record_state(c, did, changes):
@@ -42,7 +54,37 @@ def history(c, did, capability, start, end, page):
 
 
 def set_hold(c, did, until):
-    c.execute('UPDATE devices SET hold=? WHERE id=?', (until,did))
+    c.execute('UPDATE devices SET hold=? WHERE id=? AND hold_pinned=0', (until,did))
+
+
+def held(device):
+    return device['hold_pinned'] or device['hold']>now()
+
+
+def pin_hold(c, did):
+    c.execute('UPDATE devices SET hold=0,hold_pinned=1 WHERE id=?', (did,))
+
+
+def end_hold(c, did):
+    time=now()
+    return c.execute(
+        'UPDATE devices SET hold=CASE WHEN hold_pinned=1 THEN ? WHEN hold>0 THEN MIN(hold,?) ELSE 0 END, '
+        'hold_pinned=0 WHERE id=?', (time,time,did),
+    ).rowcount
+
+
+def has_expired_holds(c):
+    return c.execute('SELECT 1 FROM devices WHERE hold_pinned=0 AND hold>0 AND hold<=? LIMIT 1',(now(),)).fetchone() is not None
+
+
+def expire_holds(c):
+    time=now()
+    expired=[row['id'] for row in c.execute(
+        'SELECT id FROM devices WHERE hold_pinned=0 AND hold>0 AND hold<=?',(time,)
+    )]
+    if expired:
+        c.execute('UPDATE devices SET hold=0 WHERE hold_pinned=0 AND hold>0 AND hold<=?',(time,))
+    return expired
 
 
 def set_fault(c, did, mode):
@@ -54,21 +96,27 @@ def mark_unsynced(c, did):
 
 
 def command(c, rid):
-    row=c.execute('SELECT * FROM commands WHERE id=?', (rid,)).fetchone()
+    row=c.execute('SELECT c.*,m.username AS operator FROM commands c '
+                  'LEFT JOIN members m ON m.id=c.member_id WHERE c.id=?', (rid,)).fetchone()
     return dict(row) if row else None
 
 
 def recent_commands(c):
-    return [dict(r) for r in c.execute('SELECT * FROM commands ORDER BY time DESC LIMIT 40')]
+    return [dict(r) for r in c.execute('SELECT c.*,m.username AS operator FROM commands c '
+                                      'LEFT JOIN members m ON m.id=c.member_id ORDER BY c.time DESC LIMIT 40')]
+
+
+def any_pending(c):
+    return bool(c.execute("SELECT 1 FROM commands WHERE status='pending' LIMIT 1").fetchone())
 
 
 def has_pending_command(c, did):
     return bool(c.execute("SELECT 1 FROM commands WHERE device=? AND status='pending'", (did,)).fetchone())
 
 
-def insert_command(c, rid, did, cap, value, source):
-    c.execute("INSERT INTO commands VALUES(?,?,?,?,?,'pending','执行中',?)",
-              (rid,did,cap,dump(value),source,now()))
+def insert_command(c, rid, did, cap, value, source, member_id):
+    c.execute("INSERT INTO commands VALUES(?,?,?,?,?,'pending','执行中',?,?)",
+              (rid,did,cap,dump(value),source,now(),member_id))
 
 
 def finish_command(c, rid, status, reason):

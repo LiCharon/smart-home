@@ -12,7 +12,7 @@
 
 1. 准备 Python、Node.js 和 npm。开发机使用 Python 3.14、Node.js 24 和 Edge。首次安装需要联网。
 2. 在项目根目录双击 `start.bat`。脚本在项目内创建 Python 虚拟环境，安装依赖，构建前端并启动服务。保持窗口打开。
-3. 访问 [本机工作台](http://127.0.0.1:8765/)，输入窗口中 Local session password 后面的口令。默认每次启动会重新生成口令，已有登录会话最长保留 12 小时。
+3. 访问 [本机工作台](http://127.0.0.1:8765/)，从 `runtime/home.initial-accounts.json` 查看初始账号和密码。初始化时会创建 `admin`（管理员）、`member`（普通成员）和 `guest`（访客）。账号随数据库保存，已有登录会话最长保留 12 小时。
 4. 初次进入时直接画墙，或点击“载入演示家庭”。演示数据只允许装入从未保存过的库。用 Ctrl+C 停止服务。
 
 需要另一个空白环境时，在新的 PowerShell 窗口中执行以下命令，选一个未使用的数据库文件名。不同实例请使用独立浏览器配置或 InPrivate 窗口，避免登录 Cookie 相互覆盖。
@@ -24,6 +24,16 @@ $env:HOME_PORT = '8766'
 ```
 
 默认文件为 `runtime/home.sqlite`。启动脚本默认启用演示数据和故障模拟，可设 `HOME_DEMO=0` 隐藏。仅限本机教学使用，勿直接开放公网。
+
+自定义数据库的初始账号 JSON 位于数据库同目录，例如 `blank.initial-accounts.json`。该文件记录初始密码。之后在“成员管理”重置的密码以数据库为准。
+
+已有 E1 布局时，可在旧服务关闭后把 SQLite 文件复制到新项目，或用 `HOME_DB` 指向已有文件的副本。启动会保留布局与历史并清除共享口令会话。管理员在“成员管理”维护独立账号，在“家庭配置”编辑模板名称、默认尺寸和已有场景参数。
+
+## 入户门和电力总闸
+
+登录后打开「门锁与总闸」。管理员和普通成员可以用入户门密码开门、关门并上锁，电力总闸由管理员操作。两个 8 位操作密码分别在数据库同目录下的 `home.entry-door.password.json` 和 `home.main-breaker.password.json`，使用其他数据库时文件名会跟随数据库名称。两份 JSON 保存在本机。
+
+断电期间模拟设备离线，设备命令和场景暂停受理。恢复供电后设备恢复断电前的设置。正在执行设备命令或场景时，页面会提示稍后再断电。当前户型的入户门开合会显示在三维视图。
 
 ## 复现和检查
 
@@ -39,6 +49,7 @@ python tests/dashboard.py
 python tests/controls.py
 python tests/scenes.py
 python tests/inventory.py
+python tests/members.py
 ```
 
 前端开发可在服务运行时执行 `npm --prefix frontend run dev`，访问 5186 端口。生产构建由后端直接提供。还有 `sh start.sh` 和 `docker compose up --build` 两个备用入口，实测范围见测试报告。

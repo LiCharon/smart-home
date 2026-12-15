@@ -1,5 +1,27 @@
 import {B,ObjectModel} from './Models'
+import {Dehumidifier,Desk,DiningTable,Humidifier,Refrigerator,ShoeCabinet,Toilet,Wardrobe} from './Furnishings'
 export function Product({kind,state={}}:{kind:string,state?:Record<string,string|number|boolean>}){
+ if(kind==='toilet')return <Toilet/>
+ if(kind==='humidifier')return <Humidifier powered={state.power===true}/>
+ if(kind==='dehumidifier')return <Dehumidifier powered={state.power===true}/>
+ if(kind==='fridge')return <Refrigerator powered={state.power===true}/>
+ if(kind==='dining-table')return <DiningTable/>
+ if(kind==='wardrobe')return <Wardrobe/>
+ if(kind==='desk')return <Desk/>
+ if(kind==='shoe-cabinet')return <ShoeCabinet/>
+ if(kind==='window')return <>
+  <B p={[0,1.52,0]} s={[1.32,1.04,.136]} c="#aed9fb"/>
+  {[-.675,0,.675].map(x=><B key={x} p={[x,1.52,0]} s={[.05,1.14,.14]} c="#64798b"/>)}
+  {[.97,2.07].map(y=><B key={y} p={[0,y,0]} s={[1.4,.04,.14]} c="#64798b"/>)}
+ </>
+ if(kind==='door')return <>
+  {[-.425,.425].map(x=><B key={x} p={[x,1.04,0]} s={[.05,2.08,.14]} c="#805934"/>)}
+  <B p={[0,2.055,0]} s={[.85,.05,.14]} c="#805934"/>
+  <group position={[-.405,0,0]} rotation={[0,state.open?-Math.PI/2:0,0]}>
+   <B p={[.405,1,0]} s={[.81,2,.136]} c="#cb9968"/>
+   {[-.055,.055].map(z=><B key={z} p={[.685,1,z]} s={[.08,.03,.03]} c="#705638"/>)}
+  </group>
+ </>
 if(kind==='counter')return <>
  <B p={[0,.405,0]} s={[2.36,.81,.59]} c="#aa8059"/>
  <B p={[0,.85,0]} s={[2.4,.07,.63]} c="#f9f6ee" r={.028}/>

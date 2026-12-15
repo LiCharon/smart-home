@@ -1,6 +1,7 @@
 """Exercise the integrated editor against an isolated server and temporary database."""
 import tempfile
-from browser import server, sync_playwright, root, expect
+from math import hypot
+from browser import server, sync_playwright, root, expect, sign_in
 
 
 def check():
@@ -30,8 +31,7 @@ def check():
             return page.request.get(url+'/api/floor-plan').json()
 
         page.goto(url)
-        page.locator('input').first.fill(password)
-        hit('进入我的家')
+        sign_in(page, password)
         page.locator('.map').wait_for()
         shot('empty')
         hit('载入演示家庭')
@@ -41,6 +41,16 @@ def check():
         hit('编辑布局')
         page.locator('canvas').wait_for()
         shot('editor')
+        templates = page.request.get(url+'/api/furniture-types').json()['furniture']
+        for tab, smart in [('家具', False), ('设备', True)]:
+            hit(tab)
+            wanted = [t['name'] for t in templates if bool(t.get('deviceType')) == smart]
+            assert page.locator('.library button b').all_text_contents() == wanted
+        hit('家具')
+        page.get_by_placeholder('搜索家具').fill('窗')
+        expect(page.locator('.library button b')).to_have_text(['窗户'])
+        hit('设备')
+        expect(page.get_by_title('拖放或点击添加窗帘', exact=True)).to_be_visible()
         page.locator('.areas summary').click()
         area = page.locator('.areas button').first
         expect(area).to_contain_text('85.00')
@@ -93,8 +103,37 @@ def check():
         hit('定位编辑')
         expect(page.get_by_label('宽度 m')).to_have_value('0.6')
         expect(page.get_by_label('进深 m')).to_have_value('0.5')
+
+        window = window | {'x':5, 'y':4.25, 'width':1.8, 'height':.14}
+        isolated = page.request.put(url+'/api/floor-plan', data={
+            'baseVersion':saved['version'], 'walls':[], 'furniture':[window],
+        })
+        assert isolated.ok
+        page.reload()
+        hit('编辑布局')
+        hit('选择')
+        click_point(5,4.25)
+        expect(page.get_by_role('heading', name='编辑属性')).to_be_visible()
+        expect(page.get_by_label('名称', exact=True)).to_have_value('窗户')
+        expect(page.get_by_label('宽度 m')).to_have_value('1.8')
+        expect(page.get_by_label('角度 °')).to_have_value('90')
+        hit('三维')
+        hit('选择')
+        expect(page.get_by_role('heading', name='编辑属性')).to_have_count(0)
+        canvas = page.locator('.studio .viewer canvas')
+        canvas.wait_for()
+        shot('window')
+        rect = canvas.bounding_box()
+        assert rect
+        # The window is centered over the camera target. Project its pane center along world up.
+        zoom = min(rect['width']/(10+8.5*.65), rect['height']/(8.5*.7+10*.36+3.6))
+        up_scale = hypot(6,12.75)/hypot(6,12.75,11.14)
+        page.mouse.click(rect['x']+rect['width']/2, rect['y']+rect['height']/2-(1.52-.86)*zoom*up_scale)
+        expect(page.get_by_label('名称', exact=True)).to_have_value('窗户')
+        expect(page.get_by_label('宽度 m')).to_have_value('1.8')
+        expect(page.get_by_label('角度 °')).to_have_value('90')
         assert not errors,errors
-        print('PASS demo edit, split, clone, dimensions, door/window, wall, conflict, reload, inventory')
+        print('PASS editor, catalog, dimensions, window selection in both views, conflict, reload, inventory')
         browser.close()
 
 
