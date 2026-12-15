@@ -17,7 +17,7 @@ function Room({plan,types,select,night,overlay}:{night:boolean;overlay:RefObject
   for(const btn of overlay.current?.querySelectorAll<HTMLElement>('[data-item]')||[]){
    const o=plan.furniture.find(v=>v.id===btn.dataset.item)
    if(!o)continue
-   const v=new Vector3(o.x,o.id==='entry'?2.25:types.find(t=>t.id===o.typeId)?.icon==='sensor'?.92:o.typeId==='curtain'?2.55:o.typeId==='ac'?2.3:o.typeId==='fridge'?1.86:o.typeId==='humidifier'?.49:o.typeId==='dehumidifier'?.64:2.75,o.y).project(camera)
+   const v=new Vector3(o.x,o.id==='entry'?2.25:types.find(t=>t.id===o.typeId)?.icon==='sensor'?.92:o.typeId==='curtain'?2.55:o.typeId==='ac'?2.3:o.typeId==='floor-lamp'?1.72:o.typeId==='washer'?1:o.typeId==='purifier'?.83:o.typeId==='smart-tv'?1.2:o.typeId==='fridge'?1.86:o.typeId==='humidifier'?.49:o.typeId==='dehumidifier'?.64:2.75,o.y).project(camera)
    const x=(1+v.x)*size.width/2
    let y=(1-v.y)*size.height/2
    const full=o.id==='entry'||!!btn.closest('.controlDesk')

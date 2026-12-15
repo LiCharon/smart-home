@@ -63,9 +63,12 @@ function Home({demo,member,exit,onRevoked}:{demo:boolean,member:Member,exit:()=>
   if(!dirty||confirm('放弃当前草稿并重新加载服务器布局？'))api<Plan>('floor-plan').then(load).catch(report)
  }
  function begin(){go(0);editing(true);pick('')}
- async function newRoom(){
-  const name=prompt('新房间名称')
-  if(name){const r=await api<Room>('rooms','POST',{id:id(),name});setRooms([...rooms,r]);setRoom(r.id)}
+ async function newRoom(name:string){
+  const existing=rooms.find(r=>r.name===name)
+  if(existing){setRoom(existing.id);return}
+  const added=await api<Room>('rooms','POST',{id:id(),name})
+  setRooms(previous=>[...previous,added])
+  setRoom(added.id)
  }
  if(!cfg)return <p>正在加载家庭数据…</p>
  const types=cfg.furniture

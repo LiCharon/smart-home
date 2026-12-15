@@ -198,9 +198,20 @@
       "color": "#648cba",
       "icon": "dehumidifier",
       "deviceType": "dehumidifier"
-    }
+    },
+    {"id": "nightstand", "name": "床头柜", "width": 0.48, "height": 0.42, "color": "#aa7850", "icon": "nightstand"},
+    {"id": "bookcase", "name": "书柜", "width": 1.1, "height": 0.34, "color": "#aa7850", "icon": "bookcase"},
+    {"id": "bench", "name": "换鞋凳", "width": 0.92, "height": 0.4, "color": "#77998e", "icon": "bench"},
+    {"id": "rug", "name": "地毯", "width": 2.2, "height": 1.5, "color": "#ab765b", "icon": "rug"},
+    {"id": "washer", "name": "智能洗衣机", "width": 0.6, "height": 0.62, "color": "#a3acb5", "icon": "washer", "deviceType": "washer"},
+    {"id": "purifier", "name": "空气净化器", "width": 0.36, "height": 0.36, "color": "#b1c1cb", "icon": "purifier", "deviceType": "purifier"},
+    {"id": "smart-tv", "name": "智能电视", "width": 1.4, "height": 0.32, "color": "#283441", "icon": "smart-tv", "deviceType": "smart-tv"},
+    {"id": "floor-lamp", "name": "智能落地灯", "width": 0.4, "height": 0.4, "color": "#e8ae60", "icon": "floor-lamp", "deviceType": "lamp"}
   ],
   "capabilities": {
+    "washer": {"power": false},
+    "purifier": {"power": false},
+    "smart-tv": {"power": false},
     "humidifier": {"power": false},
     "dehumidifier": {"power": false},
     "fridge": {

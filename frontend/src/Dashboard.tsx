@@ -1,5 +1,5 @@
 import {lazy,Suspense,useMemo,useState} from 'react'
-import {AirVent,Box,ChevronRight,DoorOpen,Droplets,House,Lightbulb,Maximize2,Moon,LockKeyhole,LockKeyholeOpen,PanelsTopLeft,Droplet,PencilRuler,Power,Refrigerator,Sun,Sunset,Thermometer} from 'lucide-react'
+import {WashingMachine,Tv,Wind,AirVent,Box,ChevronRight,DoorOpen,Droplets,House,Lightbulb,Maximize2,Moon,LockKeyhole,LockKeyholeOpen,PanelsTopLeft,Droplet,PencilRuler,Power,Refrigerator,Sun,Sunset,Thermometer} from 'lucide-react'
 import {date,entranceLabel,label,report,sampleDate,sceneScope,summary,useHome,type Config,type Device,type Plan,type Room} from './model'
 import {regions} from './geometry'
 import {DeviceSettings,DeviceTakeover,useCommand} from './Devices'
@@ -10,7 +10,7 @@ const Viewer=lazy(()=>import('./Viewer'))
 const sceneStyle:Record<string,[typeof House,string]>={
  home:[House,'迎宾照明'],away:[DoorOpen,'节能'],evening:[Sunset,'19:00–20:00'],sleep:[Moon,'低亮暖光']
 }
-const symbols:Record<string,typeof House>={lamp:Lightbulb,ac:AirVent,curtain:PanelsTopLeft,sensor:Thermometer,fridge:Refrigerator,humidifier:Droplet,dehumidifier:Droplets}
+const symbols:Record<string,typeof House>={washer:WashingMachine,purifier:Wind,'smart-tv':Tv,lamp:Lightbulb,ac:AirVent,curtain:PanelsTopLeft,sensor:Thermometer,fridge:Refrigerator,humidifier:Droplet,dehumidifier:Droplets}
 const keyOf=(d:Device)=>d.furnitureId||d.id
 
 function Readings({open,admin}:{open:()=>void,admin:boolean}){

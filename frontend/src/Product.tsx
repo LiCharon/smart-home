@@ -1,6 +1,55 @@
 import {B,ObjectModel} from './Models'
 import {Dehumidifier,Desk,DiningTable,Humidifier,Refrigerator,ShoeCabinet,Toilet,Wardrobe} from './Furnishings'
 export function Product({kind,state={}}:{kind:string,state?:Record<string,string|number|boolean>}){
+ const light=state.power===true?'#46d8be':'#506375'
+ if(kind==='rug')return <>
+  <B p={[0,.014,0]} s={[2.2,.022,1.5]} c="#bd7656"/>
+  <B p={[0,.027,0]} s={[2.08,.006,1.38]} c="#fae4be"/>
+  <B p={[0,.032,0]} s={[2.02,.006,1.32]} c="#cc916e"/>
+  {[-.63,0,.63].map(x=><B key={x} p={[x,.038,0]} s={[.4,.008,.4]} a={[0,.785,0]} c="#f8dfb5"/>)}
+ </>
+ if(kind==='bench')return <>
+  {[-.39,.39].map(x=><B key={x} p={[x,.2,0]} s={[.065,.4,.34]} c="#996443"/>)}
+  <B p={[0,.11,0]} s={[.8,.035,.33]} c="#cb9766"/>
+  <B p={[0,.43,0]} s={[.92,.11,.4]} r={.04} c="#80a697"/>
+ </>
+ if(kind==='nightstand')return <>
+  <B p={[0,.26,0]} s={[.48,.52,.4]} c="#996443" r={.016}/>
+  {[.17,.39].map(y=><group key={y}><B p={[0,y,.2]} s={[.44,.2,.025]} c="#dfb685"/><B p={[0,y,.218]} s={[.12,.02,.02]} c="#513a2f"/></group>)}
+  <B p={[-.085,.54,.01]} s={[.19,.035,.26]} a={[0,.18,0]} c="#5d847e"/>
+ </>
+ if(kind==='bookcase')return <>
+  <B p={[0,.92,-.15]} s={[1.1,1.84,.04]} c="#916344"/>
+  {[-.53,.53].map(x=><B key={x} p={[x,.92,0]} s={[.04,1.84,.34]} c="#bf8d61"/>)}
+  {[0,1,2,3,4,5].map(i=><group key={i} position={[0,.02+i*.36,0]}>
+   <B p={[0,0,0]} s={[1.04,.04,.34]} c="#e2b88b"/>
+   {i<5&&['#618e93','#eec680','#b06454','#84977b','#e4d5b8'].map((color,j)=><B key={j} p={[(i%2?.12:-.43)+j*.09,.16,0]} s={[.08,.28,.25]} c={color}/>)}
+  </group>)}
+ </>
+ if(kind==='washer')return <>
+  <B p={[0,.425,-.02]} s={[.6,.85,.58]} c="#e4e9ef" r={.026}/>
+  <B p={[0,.76,.277]} s={[.56,.1,.02]} c="#364451"/>
+  <B p={[.17,.76,.29]} s={[.12,.04,.01]} c={light}/>
+  <mesh position={[0,.38,.28]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[.218,.218,.055,36]}/><meshStandardMaterial color="#344451"/></mesh>
+  <mesh position={[0,.38,.31]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[.165,.165,.01,36]}/><meshStandardMaterial color="#7894a7"/></mesh>
+ </>
+ if(kind==='purifier')return <>
+  <B p={[0,.34,0]} s={[.36,.68,.36]} r={.052} c="#eff5f5"/>
+  <B p={[0,.68,0]} s={[.29,.02,.29]} c="#435363" r={.009}/>
+  {Array.from({length:8},(_,i)=><B key={i} p={[0,.695,i*.033-.115]} s={[.26,.01,.014]} c="#afbec3"/>)}
+  <B p={[0,.51,.182]} s={[.16,.02,.01]} c={light}/>
+ </>
+ if(kind==='smart-tv')return <>
+  <B p={[0,.03,0]} s={[.62,.06,.32]} c="#35404a"/>
+  <B p={[0,.12,0]} s={[.15,.16,.09]} c="#35404a"/>
+  <B p={[0,.56,0]} s={[1.4,.8,.07]} c="#1c2932"/>
+  <B p={[0,.56,.04]} s={[1.36,.76,.012]} c={state.power?'#60b5d6':'#344452'}/>
+ </>
+ if(kind==='floor-lamp')return <>
+  <B p={[0,.03,0]} s={[.32,.06,.32]} c="#564439" r={.024}/>
+  <B p={[0,.75,0]} s={[.035,1.5,.035]} c="#ae8055"/>
+  <B p={[0,1.44,0]} s={[.4,.33,.4]} r={.045} c={Number(state.colorTemp)>4500?'#e5f0ff':'#ffe1a4'} lit={state.power?Number(state.brightness)/100:0}/>
+ </>
  if(kind==='toilet')return <Toilet/>
  if(kind==='humidifier')return <Humidifier powered={state.power===true}/>
  if(kind==='dehumidifier')return <Dehumidifier powered={state.power===true}/>

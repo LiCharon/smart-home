@@ -362,3 +362,23 @@ def test_manual_sample_deadline(monkeypatch):
         assert not steps and '5 分钟' in reason
     assert climate(env|{'time':940},{})[0]
     assert not climate(env|{'time':939},{})[0]
+
+
+def test_new_appliances_in_balcony(client):
+    assert client.post('/api/rooms',json={'id':'balcony','name':'阳台'}).is_success
+    kinds=['washer','purifier','smart-tv','floor-lamp','nightstand','bookcase','bench','rug']
+    layout={'baseVersion':0,'walls':[],'furniture':[
+        dict(id=k,typeId=k,roomId='balcony',x=i+1,y=2) for i,k in enumerate(kinds)]}
+    saved=client.put('/api/floor-plan',json=layout).json()
+    assert client.get('/api/floor-plan').json()==saved
+    for item in saved['furniture'][:4]:
+        did=item['deviceId']
+        assert client.post(f'/api/devices/{did}/commands',json={
+            'capability':'power','value':True,'requestId':item['id']}).status_code==202
+    deadline=time.monotonic()+3
+    while time.monotonic()<deadline:
+        devices=client.get('/api/devices').json()['devices']
+        if len(devices)==4 and all(d['room']=='balcony' and d['state']['power'] for d in devices):
+            return
+        time.sleep(.05)
+    pytest.fail('新增智能设备开机未确认')

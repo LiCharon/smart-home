@@ -206,6 +206,12 @@ aside{width:var(--lib);container-type:inline-size}
 }
 
 
+.roomPicker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0;padding:8px;border:1px solid #dae2e7;border-radius:10px;min-width:0}
+.roomPicker legend{font-size:12px;color:#516579}
+.roomPicker button{background:#eff5ff;color:#265aaa;padding:6px 2px;font-size:13px;justify-content:center}
+.roomPicker form{grid-column:1/-1;display:flex;gap:5px;margin:0}
+.roomPicker form button{padding:6px 10px;white-space:nowrap}
+.roomPicker input{min-width:0;flex:1;border:1px solid var(--edge);border-radius:6px;padding:5px}
 .roomChoice{display:flex;gap:4px;margin-top:8px}
 
 .roomChoice button{white-space:nowrap}
