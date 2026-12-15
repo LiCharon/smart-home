@@ -1,6 +1,6 @@
 # 智能家居系统
 
-**第一次接手**　[智能家居系统项目导读](docs/public/了解智能家居系统.md) 介绍技术选型、五层架构、代码入口和规则取舍。手里已有 E1 新版源码包时，直接按下方 Windows 步骤启动。全屋有人判断和高湿除湿的验证步骤见[用户手册](docs/public/用户手册.md)。
+**第一次接手**　[智能家居系统项目导读](docs/public/了解智能家居系统.md) 介绍技术选型、五层架构、代码入口和规则取舍。协作开发请先同步 [main 分支](https://github.com/LiCharon/smart-home/tree/main)，再按下方 Windows 步骤启动。全屋有人判断和高湿除湿的验证步骤见[用户手册](docs/public/用户手册.md)。
 
 **第 13 周组员试用**　[试用清单与演示步骤](docs/public/week13.md) · [下载本周 ZIP](https://github.com/LiCharon/smart-home/archive/refs/heads/feature/week13-demo.zip)
 
@@ -13,7 +13,7 @@
 1. 准备 Python、Node.js 和 npm。开发机使用 Python 3.14、Node.js 24 和 Edge。首次安装需要联网。
 2. 在项目根目录双击 `start.bat`。脚本在项目内创建 Python 虚拟环境，安装依赖，构建前端并启动服务。保持窗口打开。
 3. 访问 [本机工作台](http://127.0.0.1:8765/)，从 `runtime/home.initial-accounts.json` 查看初始账号和密码。初始化时会创建 `admin`（管理员）、`member`（普通成员）和 `guest`（访客）。账号随数据库保存，已有登录会话最长保留 12 小时。
-4. 初次进入时直接画墙，或点击“载入演示家庭”。演示数据只允许装入从未保存过的库。用 Ctrl+C 停止服务。
+4. 初次进入时直接画墙，或点击“载入演示家庭”。此按钮仅在从未保存过的库中载入 17 件物品的练习户型。仓库另有 [42 件物品的完整户型快照](model/两室一厅一厨一卫.json)，包含房间、墙体和原设备编号，不能直接用物品清单导入。用 Ctrl+C 停止服务。
 
 需要另一个空白环境时，在新的 PowerShell 窗口中执行以下命令，选一个未使用的数据库文件名。不同实例请使用独立浏览器配置或 InPrivate 窗口，避免登录 Cookie 相互覆盖。
 
