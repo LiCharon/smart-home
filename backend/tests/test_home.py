@@ -350,3 +350,15 @@ def test_add_template_by_configuration(tmp_path, monkeypatch):
         plan = c.put('/api/floor-plan', json=dict(baseVersion=0, walls=[], furniture=[item])).json()
         assert plan['furniture'][0]['deviceId'].startswith('lamp-')
         assert c.get('/api/devices').json()['devices'][0]['state']['brightness'] == 80
+
+
+def test_manual_sample_deadline(monkeypatch):
+    from backend.app.policy import scenes
+    monkeypatch.setattr(scenes,'now',lambda:1000)
+    env=dict(time=700,season='夏季',indoor=32,outdoor=35,humidity=75,online=True)
+    assert climate(env,{},allow_historical=True)[0]
+    for age in (301,86400):
+        steps,reason=climate(env|{'time':1000-age},{},allow_historical=True)
+        assert not steps and '5 分钟' in reason
+    assert climate(env|{'time':940},{})[0]
+    assert not climate(env|{'time':939},{})[0]

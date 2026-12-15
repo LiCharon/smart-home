@@ -23,6 +23,8 @@ def climate(env,state,*,allow_historical=False):
     issue=unavailable(env)
     if issue:
         return [],issue
+    if allow_historical and now()-env['time']>300:
+        return [],'上次采样已超过 5 分钟，跳过温控，请重新采样'
     historical=not valid(env)
     if historical and not allow_historical:
         return [],'上次采样已超过自动控制有效期'
