@@ -22,9 +22,50 @@ def test_empty(client):
     body={'baseVersion':0,'walls':[],'furniture':[]}
     assert client.put('/api/floor-plan',json=body).json()['version']==1
     assert client.put('/api/floor-plan',json=body).status_code==409
+    assert client.post('/api/demo').status_code==409
     body.update(baseVersion=1,walls=[{'start':[0,0],'end':[0,0]}])
     assert client.put('/api/floor-plan',json=body).status_code==422
     assert client.get('/api/floor-plan').json()['version']==1
+
+
+def test_full_demo(client):
+    import json
+    from backend.app.data.db import ROOT
+    snapshot=json.loads((ROOT/'model/两室一厅一厨一卫.json').read_text(encoding='utf8'))
+    plan=client.post('/api/demo').json()
+    assert plan['version']==1
+    assert len(plan['furniture'])==42
+    assert plan['walls']==snapshot['plan']['walls']
+    assert client.get('/api/rooms').json()==snapshot['rooms']
+    expected={o['id']:o for o in snapshot['plan']['furniture']}
+    devices={d['id']:d for d in client.get('/api/devices').json()['devices']}
+    assert len(devices)==14
+    assert {o['deviceId'] for o in plan['furniture'] if o['deviceId']}==set(devices)
+    for o in plan['furniture']:
+        original=expected[o['id']]
+        assert o==original|{'deviceId':o['deviceId']}
+        assert bool(o['deviceId'])==bool(original['deviceId'])
+        if o['deviceId']:
+            assert devices[o['deviceId']]['room']==o['roomId']
+            if original['deviceId']!='lamp-01':
+                assert o['deviceId']!=original['deviceId']
+    assert client.post('/api/demo').status_code==409
+    assert client.get('/api/floor-plan').json()==plan
+
+
+def test_demo_reuses_unsaved_room(client):
+    assert client.post('/api/rooms',json={'id':'my-bath','name':'卫生间'}).is_success
+    plan=client.post('/api/demo').json()
+    assert next(o for o in plan['furniture'] if o['typeId']=='toilet')['roomId']=='my-bath'
+    assert len(client.get('/api/rooms').json())==5
+
+
+def test_demo_room_conflict_rolls_back(client):
+    assert client.post('/api/rooms',json={'id':'master','name':'书房'}).is_success
+    before=client.get('/api/rooms').json()
+    assert client.post('/api/demo').status_code==409
+    assert client.get('/api/rooms').json()==before
+    assert client.get('/api/floor-plan').json()['version']==0
 
 
 def test_layout(client):
@@ -104,16 +145,7 @@ def test_scene(client):
 
 
 def test_evening_sleep_and_away_device_associations(client):
-    layout=client.post('/api/demo').json()
-    extra=[
-        dict(id=kind,typeId=kind,roomId=room,x=2,y=i+2)
-        for i,(kind,room) in enumerate([
-            ('fridge','kitchen'),('humidifier','master'),('dehumidifier','living-room')
-        ])
-    ]
-    assert client.put('/api/floor-plan',json={
-        'baseVersion':layout['version'],'walls':layout['walls'],'furniture':layout['furniture']+extra,
-    }).is_success
+    assert client.post('/api/demo').is_success
     devices=client.get('/api/devices').json()['devices']
     group={(d['room'],d['type']):d['id'] for d in devices}
     living=group['living-room','lamp']
@@ -303,7 +335,9 @@ def test_presence_and_drying(client):
     assert hot[ac]['power'] and hot[ac]['mode']=='制冷' and hot[ac]['temperature']==26
     assert update(occupied=False,online=False)==hot
     away = update(occupied=False)
-    assert all(not s['power'] for s in away.values() if 'power' in s)
+    fridge = next(o['deviceId'] for o in plan['furniture'] if o['typeId']=='fridge')
+    assert away[fridge]==hot[fridge] and away[fridge]['power']
+    assert all(not s['power'] for k,s in away.items() if 'power' in s and k!=fridge)
     assert all(away[k]==v for k,v in hot.items() if 'opening' in v)
     assert '无人' in client.get('/api/scene-runs').json()[0]['explanation']
     assert update(season='冬季',indoor=14,outdoor=5)[ac]['mode']=='制热'

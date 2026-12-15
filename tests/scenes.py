@@ -71,11 +71,11 @@ def check():
         page.get_by_label('读数有效').uncheck()
         sample()
         hit('睡眠')
-        expect(outcome).to_have_text('部分完成')
+        expect(outcome).to_have_text('部分完成',timeout=16000)
         expect(page.locator('.result.skipped')).to_contain_text('最近一次环境读数被标记为无效')
         expect(page.locator('.steps')).to_contain_text('客厅灯 · 关闭')
         expect(page.locator('.steps')).to_contain_text('色温 2700 K')
-        expect(page.locator('.result.success')).to_have_count(9)
+        expect(page.locator('.result.success')).to_have_count(11)
         shot('skip')
         history.select_option(first)
         expect(page.locator('.basis')).to_contain_text('目标 26°C')
@@ -153,7 +153,8 @@ def check():
         expect(outcome).to_have_text('成功')
         assert latest()['occupied'] is False
         devices=page.request.get(url+'/api/devices').json()['devices']
-        assert all(not d['state'].get('power') for d in devices)
+        assert all(not d['state']['power'] for d in devices if d['type'] in ('lamp','ac'))
+        assert next(d for d in devices if d['type']=='fridge')['state']['power']
         page.reload()
         hit('场景与环境')
         expect(page.get_by_role('button',name='无人',exact=True)).to_have_attribute('aria-pressed','true')

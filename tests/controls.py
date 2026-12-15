@@ -17,8 +17,8 @@ def check():
         def hit(name):
             page.get_by_role('button', name=name, exact=True).first.click()
 
-        def select(index):
-            page.locator('.deviceRow button:first-child').nth(index).click()
+        def select(name):
+            page.locator('.deviceRow button:first-child').filter(has_text=name).click()
 
         def shot(name):
             page.screenshot(path=str(root/'runtime'/('device-'+name+'.png')))
@@ -71,7 +71,7 @@ def check():
         expect(slider).to_be_enabled()
         hit('结束手动接管')
         expect(panel.locator('.takeover')).to_have_count(0)
-        select(1)
+        select('客厅空调')
         hit('制热')
         expect(panel.get_by_text('制热',exact=True)).to_have_attribute('aria-pressed','true')
         hit('高')
@@ -80,7 +80,7 @@ def check():
         panel.locator('summary').click()
         expect(panel.locator('details b')).to_have_text('制热')
         shot('ac')
-        select(2)
+        select('客厅窗帘')
         hit('半开')
         expect(panel.get_by_role('slider')).to_have_value('50')
         hit('三维空间')
@@ -90,14 +90,14 @@ def check():
         expect(panel.locator('.trend circle')).to_have_count(2)
         expect(panel.get_by_role('slider')).to_be_enabled()
         boxes = [pin.bounding_box() for pin in page.locator('.pin').all()]
-        assert len(boxes)==9
+        assert len(boxes)==14
         for i,a in enumerate(boxes):
             for b in boxes[:i]:
                 assert (a['x']+a['width']<=b['x'] or b['x']+b['width']<=a['x'] or
                         a['y']+a['height']<=b['y'] or b['y']+b['height']<=a['y'])
         shot('curtain')
         hit('平面图')
-        select(3)
+        select('客厅温湿度计')
         expect(panel.get_by_role('slider')).to_have_count(0)
         expect(panel.get_by_role('switch')).to_have_count(0)
         expect(panel.locator('.reading')).to_have_count(2)

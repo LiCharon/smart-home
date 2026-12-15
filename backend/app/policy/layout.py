@@ -2,7 +2,7 @@ from uuid import uuid4
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Annotated
 from ..data import homes, equipment, settings
-from ..data.db import require, emit, config
+from ..data.db import require, emit, config, ROOT, load
 
 Id = Annotated[str,Field(pattern=r'^[a-zA-Z0-9_-]{1,80}$')]
 Length = Annotated[float,Field(gt=0,le=50)]
@@ -83,20 +83,20 @@ def save(c, plan):
 
 def demo(c):
     require(homes.read(c)['version']==0,'演示数据只能装入未保存过的空白库',409)
-    homes.seed_rooms(c,[('master','主卧'),('second','次卧'),('kitchen','厨房'),('bath','卫生间')])
-    walls = [(0,0,10,0),(10,0,10,8.5),(10,8.5,0,8.5),(0,8.5,0,0),
-             (6,0,6,3),(6,4,6,7),(6,8,6,8.5),(6,4.3,10,4.3),
-             (0,5.5,1,5.5),(2,5.5,4,5.5),(5,5.5,6,5.5),(3,5.5,3,8.5)]
-    living='living-room'
-    entries=[('lamp',2,2,living),('sofa',2.8,.8,living),('table',2.8,2.75,living),
-             ('chair',5,2.8,living),('tv',.35,3,living),('ac',4.9,.24,living),
-             ('plant',.7,.7,living),('curtain',2.8,5.35,living),('sensor',4.6,4.5,living),
-             ('bed',8,1.6,'master'),('lamp',8,3.4,'master'),('ac',8,.25,'master'),
-             ('curtain',8,4.15,'master'),('bed',8,6,'second'),('lamp',8,7.7,'second'),
-             ('table',1.4,7,'kitchen'),('lamp',4.6,7,'bath')]
+    snapshot=load((ROOT/'model/两室一厅一厨一卫.json').read_text(encoding='utf8'))
+    homes.seed_rooms(c,[(r['id'],r['name']) for r in snapshot['rooms']])
+    # A user can create rooms before saving the first layout.
+    by_name={r['name']:r['id'] for r in homes.rooms(c)}
+    room_ids={r['id']:by_name.get(r['name']) for r in snapshot['rooms']}
+    require(all(room_ids.values()),'已有房间编号与演示户型冲突',409)
+    plan=snapshot['plan']
     items=[]
-    for i,(kind,x,y,room) in enumerate(entries,1):
-        did=create_device(c,'lamp',living,'客厅灯','lamp-01') if i==1 else None
-        items.append(Item(id=f'furniture-{i:02}',typeId=kind,x=x,y=y,roomId=room,
-                          name='客厅灯' if i==1 else None,deviceId=did))
-    return save(c,Plan(baseVersion=0,walls=[Wall(start=[a,b],end=[x,y]) for a,b,x,y in walls],furniture=items))
+    for row in plan['furniture']:
+        item=Item(**(row | {'roomId':room_ids[row['roomId']],'deviceId':None}))
+        # Keep the living room lamp as the initial selection and stable demo control.
+        if row.get('deviceId')=='lamp-01':
+            item.deviceId=create_device(c,'lamp',item.roomId,item.name,'lamp-01')
+            items.insert(0,item)
+        else:
+            items.append(item)
+    return save(c,Plan(baseVersion=0,walls=plan['walls'],furniture=items))
