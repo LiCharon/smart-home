@@ -14,6 +14,7 @@ import './style.css'
 import {Dashboard} from './Dashboard'
 import {Members} from './Members'
 import {Configuration} from './Configuration'
+import {Audit} from './Audit'
 import {Guest} from './Guest'
 import {HouseholdControls} from './HouseholdControls'
 
@@ -23,6 +24,7 @@ const home=pages.length
 const management=home+1
 const configuration=home+2
 const controls=home+3
+const auditPage=home+4
 function Home({demo,member,exit,onRevoked}:{demo:boolean,member:Member,exit:()=>void,onRevoked:()=>void}){
  const admin=member.role==='admin'
  const [cfg,configure]=useState<Config>(),[rooms,setRooms]=useState<Room[]>([]),[room,setRoom]=useState('living-room')
@@ -89,9 +91,10 @@ function Home({demo,member,exit,onRevoked}:{demo:boolean,member:Member,exit:()=>
  <nav>{!edit&&<button aria-pressed={page===home} onClick={()=>go(home)}>家庭首页</button>}{pages.map((name,i)=><button key={name} aria-pressed={page===i} onClick={()=>{if(edit&&i===1)go(0);else if(i===3)scenes();else go(i)}}>{name}</button>)}
  <button aria-pressed={page===controls} onClick={()=>go(controls)}>门锁与总闸</button>
  {admin&&<><button aria-pressed={page===management} onClick={()=>go(management)}>成员管理</button>
- <button aria-pressed={page===configuration} onClick={()=>go(configuration)}>家庭配置</button></>}</nav>
+ <button aria-pressed={page===configuration} onClick={()=>go(configuration)}>家庭配置</button></>}
+ <button aria-pressed={page===auditPage} onClick={()=>go(auditPage)}>操作记录</button></nav>
  <div className="row"><small>{member.username} · {roleNames[member.role]}</small><small>{online?'● 已连接':'正在重连'}</small><button title="退出登录" onClick={close}><LogOut/></button></div></header>
- {page===controls?<HouseholdControls admin={admin}/>:page===management&&admin?<Members viewer={member} onRevoked={onRevoked}/>:
+ {page===auditPage?<Audit admin={admin} open={scenes}/>:page===controls?<HouseholdControls admin={admin}/>:page===management&&admin?<Members viewer={member} onRevoked={onRevoked}/>:
  page===configuration&&admin?<Configuration cfg={cfg} rooms={rooms} reload={reloadConfig}/>:
  page===home?<Dashboard {...{plan,cfg,rooms,scenes}} begin={admin?begin:undefined} selected={selectedDevice} pick={pick} expand={()=>go(1)} details={()=>go(0)} doorControls={()=>go(controls)}/>:
  page===3?<Scenes reload={reloadConfig} cfg={cfg} initialRun={run} admin={admin}/>:page===2?

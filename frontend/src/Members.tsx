@@ -2,16 +2,18 @@ import {useEffect,useState,type FormEvent} from 'react'
 import {api,report,roleNames,type Member,type Role} from './model'
 import './admin.css'
 
-type Audit = {id:number,username:string,method:string,path:string,status:number|null,time:number}
+import {GuestAccess} from './GuestAccess'
+import {AuditTable,type Entry} from './Audit'
 const roles = Object.entries(roleNames).map(([value,label])=><option key={value} value={value}>{label}</option>)
 
 export function Members({viewer,onRevoked}:{viewer:Member,onRevoked:()=>void}){
  const [members,setMembers]=useState<Member[]>()
- const [audit,setAudit]=useState<Audit[]>([])
+ const [audit,setAudit]=useState<Entry[]>([])
+ const [creatingGuest,guest]=useState(false)
  const [busy,setBusy]=useState(false)
  const [notice,setNotice]=useState('')
  async function refresh(){
-  const [accounts,log]=await Promise.all([api<Member[]>('members'),api<Audit[]>('audit')])
+  const [accounts,log]=await Promise.all([api<Member[]>('members'),api<Entry[]>('audit')])
   setMembers(accounts)
   setAudit(log)
  }
@@ -27,6 +29,7 @@ export function Members({viewer,onRevoked}:{viewer:Member,onRevoked:()=>void}){
    await api(path,method,body)
    if(revokeSelf){onRevoked();return}
    if(method!=='PATCH')form.reset()
+   if(path==='members')guest(false)
    setNotice(message)
    await refresh()
   }catch(error){report(error)}
@@ -39,11 +42,13 @@ export function Members({viewer,onRevoked}:{viewer:Member,onRevoked:()=>void}){
    <h2>创建账号</h2>
    <form onSubmit={e=>{
     const data=new FormData(e.currentTarget)
-    void submit(e,'members','POST',Object.fromEntries(data),'成员账号已创建')
+    void submit(e,'members','POST',{...Object.fromEntries(data),ordinary:data.get('ordinary')==='on'},'成员账号已创建')
    }}>
     <label>成员账号<input name="username" autoComplete="off" required maxLength={40} pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,39}" title="以字母或数字开头，可包含字母、数字、下划线和连字符"/></label>
     <label>初始密码<input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={256}/></label>
-    <label>角色<select aria-label="角色" name="role" defaultValue="member">{roles}</select></label>
+    <label>角色<select aria-label="角色" name="role" defaultValue="member" onChange={e=>guest(e.target.value==='guest')}>{roles}</select></label>
+    {creatingGuest&&<label className="check"><input type="checkbox" name="ordinary" defaultChecked/>普通访客 · 24 小时（客厅基础设备、卫生间灯和排气扇）</label>}
+    {creatingGuest&&<small>取消勾选可先创建无权限账号。创建后点击设备授权，可设置留宿或自定义权限。</small>}
     <button className="primary" disabled={busy}>创建成员</button>
    </form>
   </section>
@@ -73,18 +78,12 @@ export function Members({viewer,onRevoked}:{viewer:Member,onRevoked:()=>void}){
      <label>新密码<input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={256}/></label>
      <button disabled={busy}>重置密码</button>
     </form>
+    {account.role==='guest'&&<GuestAccess account={account} refresh={refresh}/>}
    </article>)}
   </section>
   <section>
    <div className="row"><h2>最近操作</h2><button onClick={()=>refresh().catch(report)}>刷新记录</button></div>
-   {audit.length===0?<p>暂无操作记录。</p>:<div className="auditTable"><table>
-    <thead><tr><th>时间</th><th>操作者</th><th>接口</th><th>结果</th></tr></thead>
-    <tbody>{audit.map(entry=><tr key={entry.id}>
-     <td>{new Date(entry.time*1000).toLocaleString('zh-CN')}</td><td>{entry.username}</td>
-     <td>{entry.method} {entry.path}</td>
-     <td>{entry.status===null?'结果未写入':entry.status===202?'已受理':entry.status<300?'成功':'失败'} {entry.status}</td>
-    </tr>)}</tbody>
-   </table></div>}
+   <AuditTable entries={audit.slice(0,10)}/>
   </section>
  </main>
 }
