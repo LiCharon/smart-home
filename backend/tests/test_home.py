@@ -34,12 +34,12 @@ def test_full_demo(client):
     snapshot=json.loads((ROOT/'model/两室一厅一厨一卫.json').read_text(encoding='utf8'))
     plan=client.post('/api/demo').json()
     assert plan['version']==1
-    assert len(plan['furniture'])==42
+    assert len(plan['furniture'])==45
     assert plan['walls']==snapshot['plan']['walls']
     assert client.get('/api/rooms').json()==snapshot['rooms']
     expected={o['id']:o for o in snapshot['plan']['furniture']}
     devices={d['id']:d for d in client.get('/api/devices').json()['devices']}
-    assert len(devices)==14
+    assert len(devices)==17
     assert {o['deviceId'] for o in plan['furniture'] if o['deviceId']}==set(devices)
     for o in plan['furniture']:
         original=expected[o['id']]
@@ -49,8 +49,16 @@ def test_full_demo(client):
             assert devices[o['deviceId']]['room']==o['roomId']
             if original['deviceId']!='lamp-01':
                 assert o['deviceId']!=original['deviceId']
+    scene=client.get('/api/scenes').json()['custom-bath']
+    assert scene['name']=='洗浴模式' and not scene['continueOnError']
+    assert [(devices[s['device']]['type'],s['capability'],s['value'],s['delayMs']) for s in scene['steps']]==[
+        ('lamp','power',True,0),('bath-heater','power',True,0),('bath-heater','mode','暖风',0),
+        ('exhaust','power',True,3000),('towel-warmer','power',True,0)]
+    assert all(devices[s['device']]['room']=='bath' for s in scene['steps'])
+    assert client.delete('/api/custom-scenes/custom-bath').is_success
     assert client.post('/api/demo').status_code==409
     assert client.get('/api/floor-plan').json()==plan
+    assert 'custom-bath' not in client.get('/api/scenes').json()
 
 
 def test_demo_reuses_unsaved_room(client):
@@ -205,6 +213,8 @@ def test_evening_sleep_and_away_device_associations(client):
     assert any(a['device']==living_ac and a['action'].endswith('power = False') for a in sleep)
     for curtains in (group['master','curtain'],group['living-room','curtain']):
         assert any(a['device']==curtains and a['action'].endswith('opening = 0') for a in sleep)
+    assert all(a['status']=='success' for a in run('custom-bath'))
+    targets.update(group['bath',kind] for kind in ('bath-heater','exhaust','towel-warmer'))
     away=run('away')
     assert not any(a['device']==fridge for a in away)
     assert targets <= {a['device'] for a in away if a['action'].endswith('power = False')}

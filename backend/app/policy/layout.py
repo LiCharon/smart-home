@@ -99,4 +99,19 @@ def demo(c):
             items.insert(0,item)
         else:
             items.append(item)
-    return save(c,Plan(baseVersion=0,walls=plan['walls'],furniture=items))
+    saved=save(c,Plan(baseVersion=0,walls=plan['walls'],furniture=items))
+    bath={o['typeId']:o['deviceId'] for o in saved['furniture'] if o['roomId']==room_ids['bath']}
+    steps=[
+        ('lamp','power',True,0),
+        ('bath-heater','power',True,0),
+        ('bath-heater','mode','暖风',0),
+        ('exhaust','power',True,3000),
+        ('towel-warmer','power',True,0),
+    ]
+    settings.save_custom(c,'custom-bath',{
+        'name':'洗浴模式','continueOnError':False,
+        'steps':[dict(device=bath[kind],capability=cap,value=value,delayMs=delay)
+                 for kind,cap,value,delay in steps],
+    })
+    emit(c,'configuration.updated','custom-bath')
+    return saved

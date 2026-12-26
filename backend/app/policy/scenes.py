@@ -84,7 +84,7 @@ def manual_steps(key, scene, device, room_name, env):
     if kind=='curtain':
         return [('opening',scene['opening'])],''
     if key=='away':
-        if kind in ('lamp','ac') or kind in humidity.OPPOSITE:
+        if kind in ('lamp','ac','bath-heater','exhaust','towel-warmer') or kind in humidity.OPPOSITE:
             return [('power',False)],''
         return [],''
     if kind=='lamp':

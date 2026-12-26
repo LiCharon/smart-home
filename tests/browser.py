@@ -125,11 +125,11 @@ def check():
             page.wait_for_timeout(2400)
             shot('scene')
             hit('物品清单')
-            assert page.locator('tbody tr').count()==42
+            assert page.locator('tbody tr').count()==45
             print('PASS 3D, environment, scenes, inventory')
             hit('平面图')
             hit('编辑布局')
-            for i in range(8):
+            for i in range(5):
                 hit('家具')
                 page.get_by_title('拖放或点击添加餐椅',exact=True).click()
             assert page.locator('g[data-id]').count()==50

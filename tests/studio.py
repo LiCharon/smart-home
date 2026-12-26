@@ -37,7 +37,7 @@ def check():
         hit('载入演示家庭')
         page.get_by_role('switch').first.wait_for()
         initial = read_plan()
-        assert len(initial['furniture']) == 42
+        assert len(initial['furniture']) == 45
         hit('编辑布局')
         page.locator('canvas').wait_for()
         shot('editor')
@@ -93,12 +93,12 @@ def check():
         assert [(o['typeId'],o['rotation']) for o in (door,window)]==[('door',90),('window',90)]
         other.get_by_text('保存布局',exact=True).click()
         expect(other.get_by_role('alert')).to_contain_text('其他页面')
-        assert other.locator('.map g[data-id]').count()==43
+        assert other.locator('.map g[data-id]').count()==46
         assert read_plan()==saved
         other.close()
         page.reload()
         hit('平面图')
-        expect(page.locator('.map g[data-id]')).to_have_count(45)
+        expect(page.locator('.map g[data-id]')).to_have_count(48)
         hit('物品清单')
         page.get_by_placeholder('搜索物品名称').fill('备用灯')
         hit('定位编辑')
