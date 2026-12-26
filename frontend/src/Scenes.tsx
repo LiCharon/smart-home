@@ -92,7 +92,10 @@ const fields=[
 
 type Draft=Pick<Env,'season'|'online'|'occupied'> & Record<typeof fields[number][0],string|number>
 function Environment({cfg,waiting,latest,lastAuto}:{cfg:Config,waiting:boolean,latest:()=>void,lastAuto?:RecordHead}){
- const {environment,rule,devices,eventId}=useHome(s=>s.snap)
+ const {environment:synced,rule,devices,eventId}=useHome(s=>s.snap)
+ // The POST response can arrive before the matching WebSocket snapshot.
+ const [confirmed,confirmSample]=useState<Env>()
+ const environment=confirmed?.time&&confirmed.time>(synced.time||0)?confirmed:synced
  const [draft,edit]=useState<Draft>(),[posting,lock]=useState(false)
  const [now,tick]=useState(()=>Date.now()/1000)
  useEffect(()=>{
@@ -115,7 +118,8 @@ function Environment({cfg,waiting,latest,lastAuto}:{cfg:Config,waiting:boolean,l
   const values=new FormData(form)
   lock(true)
   try{
-   await api('env/latest','POST',{season,online,occupied,...Object.fromEntries(fields.map(([k])=>[k,Number(values.get(k))]))})
+   const reading=await api<Env>('env/latest','POST',{season,online,occupied,...Object.fromEntries(fields.map(([k])=>[k,Number(values.get(k))]))})
+   confirmSample(reading)
    edit(undefined)
    if(rule.enabled||hasHumidity)latest()
   }catch(e){report(e)}finally{lock(false)}
