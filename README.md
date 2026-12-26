@@ -2,7 +2,7 @@
 
 **第一次接手**　[智能家居系统项目导读](docs/public/了解智能家居系统.md) 介绍技术选型、五层架构、代码入口和规则取舍。协作开发请先同步 [main 分支](https://github.com/LiCharon/smart-home/tree/main)，再按下方 Windows 步骤启动。全屋有人判断和高湿除湿的验证步骤见[用户手册](docs/public/用户手册.md)。
 
-**[下载 main 最新源码](https://github.com/LiCharon/smart-home/archive/refs/heads/main.zip)** · 默认演示为 42 件物品、14 台设备。
+**[下载 main 最新源码](https://github.com/LiCharon/smart-home/archive/refs/heads/main.zip)** · 默认演示为 45 件物品、17 台设备，含可编辑的“洗浴模式”。
 
 智能家居系统用于单家庭场景的课程演示。用二维画布编辑户型，切换到三维查看同一套家具与模拟设备。支持设备历史、场景执行和根据环境读数自动调节。
 
@@ -11,21 +11,21 @@
 1. 准备 Python、Node.js 和 npm。开发机使用 Python 3.14、Node.js 24 和 Edge。首次安装需要联网。
 2. 在项目根目录双击 `start.bat`。脚本在项目内创建 Python 虚拟环境，安装依赖，构建前端并启动服务。保持窗口打开。
 3. 访问 [本机工作台](http://127.0.0.1:8765/)，从 `runtime/home.initial-accounts.json` 查看初始账号和密码。初始化时会创建 `admin`（管理员）、`member`（普通成员）和 `guest`（访客）。账号随数据库保存，已有登录会话最长保留 12 小时。
-4. 初次进入时直接画墙，或点击“载入演示家庭”。管理员点击后会载入[两室一厅一厨一卫](model/两室一厅一厨一卫.json)，共 42 件物品、14 台绑定设备。保存过的家庭会保留原布局。用 Ctrl+C 停止服务。
+4. 初次进入时直接画墙，或点击“载入演示家庭”。管理员点击后会载入[两室一厅一厨一卫](model/两室一厅一厨一卫.json)，共 45 件物品、17 台绑定设备。进入“场景与环境”，在“洗浴模式”旁点击“执行场景”即可查看 5 步回执。保存过的家庭会保留原布局。用 Ctrl+C 停止服务。
 
-**更新后仍显示旧户型？** 已保存过的 17 件练习户型不会被覆盖。要试用新户型，在新的 PowerShell 窗口中执行以下命令，选一个未使用的数据库文件名。不同实例请使用独立浏览器配置或 InPrivate 窗口，避免登录 Cookie 相互覆盖。
+**更新后仍显示旧户型？** 已保存的户型不会被覆盖，也不会自动添加卫浴设备或洗浴模式。首次启动会升级数据库结构，保留现有家庭。要试用新户型，在新的 PowerShell 窗口中执行以下命令，选一个未使用的数据库文件名。不同实例请使用独立浏览器配置或 InPrivate 窗口，避免登录 Cookie 相互覆盖。
 
 ```powershell
-$env:HOME_DB = 'runtime/demo42.sqlite'
+$env:HOME_DB = 'runtime/demo45.sqlite'
 $env:HOME_PORT = '8766'
 .\start.bat
 ```
 
-浏览器打开 [新实例](http://127.0.0.1:8766/)，用 `runtime/demo42.initial-accounts.json` 中的管理员账号登录，点击“载入演示家庭”。
+浏览器打开 [新实例](http://127.0.0.1:8766/)，用 `runtime/demo45.initial-accounts.json` 中的管理员账号登录，点击“载入演示家庭”。
 
 默认文件为 `runtime/home.sqlite`。启动脚本默认启用演示数据和故障模拟，可设 `HOME_DEMO=0` 隐藏。仅限本机教学使用，勿直接开放公网。
 
-自定义数据库的初始账号 JSON 位于数据库同目录，例如 `demo42.initial-accounts.json`。该文件记录初始密码。之后在“成员管理”重置的密码以数据库为准。
+自定义数据库的初始账号 JSON 位于数据库同目录，例如 `demo45.initial-accounts.json`。该文件记录初始密码。之后在“成员管理”重置的密码以数据库为准。
 
 已有 E1 布局时，可在旧服务关闭后把 SQLite 文件复制到新项目，或用 `HOME_DB` 指向已有文件的副本。启动会保留布局与历史并清除共享口令会话。管理员在“成员管理”维护独立账号，在“家庭配置”编辑模板名称、默认尺寸和已有场景参数。
 
