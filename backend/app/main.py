@@ -450,6 +450,8 @@ class SceneUpdate(Model):
 @app.put('/api/scenes/{key}')
 async def update_scene(key:Id,body:SceneUpdate):
     with db(write=True) as c:
+        require(key in config()['scenes'],'未知预设场景',404)
+        require(key!='away' or body.room is None,'离家适用于全屋')
         default_room = config()['scenes'].get(key, {}).get('room')
         require(body.room in (None, default_room) or any(r['name']==body.room for r in homes.rooms(c)),
                 '场景房间不存在')
@@ -459,13 +461,48 @@ async def update_scene(key:Id,body:SceneUpdate):
         return updated
 
 
+class SceneStep(Model):
+    device: Id
+    capability: Id
+    value: bool | int | str
+    delayMs: int = Field(ge=0,le=10000)
+
+
+class CustomScene(Model):
+    name: str = Field(min_length=1,max_length=60)
+    continueOnError: bool
+    steps: list[SceneStep] = Field(min_length=1,max_length=32)
+
+
+@app.put('/api/custom-scenes/{key}')
+async def save_custom_scene(key:Id,body:CustomScene):
+    require(key.startswith('custom-'),'自定义场景编号无效')
+    require(body.steps[0].delayMs==0,'首个动作无需等待')
+    values=body.model_dump()
+    with db(write=True) as c:
+        require(all(k==key or v['name']!=body.name for k,v in settings.current(c)['scenes'].items()),'场景名称重复',409)
+        scenes.custom_actions(c,values)
+        settings.save_custom(c,key,values)
+        emit(c,'configuration.updated',key)
+        return values
+
+
+@app.delete('/api/custom-scenes/{key}')
+async def delete_custom_scene(key:Id):
+    with db(write=True) as c:
+        require(key.startswith('custom-') and key in settings.current(c)['scenes'],'未知自定义场景',404)
+        settings.delete_custom(c,key)
+        emit(c,'configuration.updated',key)
+        return {'ok':True}
+
+
 class Trigger(Model):
     requestId:Id
 
 
 @app.post('/api/scenes/{key}/runs',status_code=202)
 async def trigger(key:str,body:Trigger,req:Request):
-    require(key in config()['scenes'],'未知场景',404)
+    require(key!='adaptive','未知场景',404)
     return {'runId':scenes.start(key,body.requestId,req.state.member['id'])}
 
 

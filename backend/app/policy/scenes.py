@@ -73,7 +73,7 @@ def adaptive_ac(env,state,rule):
 
 def manual_steps(key, scene, device, room_name, env):
     kind=device['type']
-    in_room=not scene.get('room') or scene['room']==room_name
+    in_room=key=='away' or not scene.get('room') or scene['room']==room_name
     if key=='sleep':
         if kind=='curtain':
             return [('opening',scene['opening'])],''
@@ -97,11 +97,24 @@ def manual_steps(key, scene, device, room_name, env):
     return [],''
 
 
+def custom_actions(c,scene):
+    devices={d['id']:d for d in equipment.devices(c) if d['furnitureId']}
+    actions=[]
+    for step in scene['steps']:
+        d=devices.get(step['device'])
+        require(d,'场景设备已移除或未布放，请重新编辑',409)
+        service.validate_action(d,step['capability'],step['value'])
+        actions.append((d['id'],d['name'],step['capability'],step['value']))
+    return actions
+
+
 def plan(c,key):
     cfg=settings.current(c)
     env=automation.latest(c)
     auto=key=='adaptive'
     scene=cfg['automation'] if auto else cfg['scenes'][key]
+    if 'steps' in scene:
+        return custom_actions(c,scene),scene['name']+' · 按自定义顺序执行',scene
     rooms={r['id']:r['name'] for r in homes.rooms(c)}
     actions=[]
     humidity_off=[]
@@ -109,6 +122,8 @@ def plan(c,key):
     reasons=[]
     devices=equipment.devices(c)
     if auto:
+        if automation.rule(c)['away']:
+            return [],'离家中，暂停环境自动调节，执行回家后恢复',scene
         if not valid(env):
             return [],unavailable(env) or '上次采样已超过自动控制有效期',scene
         climate_enabled=automation.rule(c)['enabled']
@@ -164,31 +179,38 @@ def start(key,rid,member_id=None):
         if existing:
             require((existing['scene'],existing['member_id'])==(key,member_id),'场景请求编号冲突',409)
             return rid
-        require(key in [*config()['scenes'],'adaptive'],'未知场景')
+        require(key=='adaptive' or key in settings.current(c)['scenes'],'未知场景',404)
         require(house_controls.powered(c),'总闸已断电',409)
         running=automation.running(c)
         require(not running,'已有场景执行中',409)
         actions,why,cfg=plan(c,key)
-        if not actions:
+        returning=key=='home' and automation.rule(c)['away']
+        if not actions and not returning and key!='away':
             if key=='adaptive':
                 automation.set_reason(c,why+' · 无需调整')
                 return
             raise Error('没有符合场景房间条件的已布置设备')
+        if key in ('away','home'):
+            automation.set_away(c,key=='away')
+            why=('已进入离家模式，暂停环境自动调节' if key=='away' else '已退出离家模式' if returning else '回家')+' · '+(why if actions else '没有匹配的设备')
         steps=[(did,f'{name} · {cap} = {val}') for did,name,cap,val in actions]
         sampled_at=automation.latest(c).get('time',0)
         automation.insert_run(c,rid,key,why,cfg,steps,member_id)
         emit(c,'scene.updated',rid)
-    service.launch(run(key,rid,actions,cfg,member_id,sampled_at))
+    service.launch(run(key,rid,actions,cfg,member_id,sampled_at,returning))
     return rid
 
 
-async def run(key,rid,actions,cfg,member_id,sampled_at):
+async def run(key,rid,actions,cfg,member_id,sampled_at,returning=False):
+    stopped=False
     blocked=set()
     counts=[]
     for i,(did,name,cap,val) in enumerate(actions):
         if i:
-            await asyncio.sleep(cfg.get('delayMs',0)/1000)
-        if cap=='skip' or did in blocked or ('failed' in counts and not cfg.get('continueOnError',True)):
+            delay=cfg['steps'][i]['delayMs'] if 'steps' in cfg else cfg.get('delayMs',0)
+            if not stopped:
+                await asyncio.sleep(delay/1000)
+        if cap=='skip' or did in blocked or stopped:
             status,reason='skipped',val if cap=='skip' else '前置动作未完成'
         else:
             try:
@@ -198,6 +220,8 @@ async def run(key,rid,actions,cfg,member_id,sampled_at):
                 status,reason='skipped',str(e)
         if status!='success':
             blocked.add(did)
+        if status in ('failed','timeout') and not cfg.get('continueOnError',True):
+            stopped=True
         counts.append(status)
         with db() as c:
             automation.finish_action(c,rid,i,status,reason)
@@ -208,7 +232,7 @@ async def run(key,rid,actions,cfg,member_id,sampled_at):
         if key=='adaptive':
             automation.set_reason(c,'自动调节完成，详见执行记录')
         emit(c,'scene.updated',rid)
-        recheck=automation.latest(c).get('time',0)>sampled_at and (
+        recheck=(returning or automation.latest(c).get('time',0)>sampled_at) and (
             automation.rule(c)['enabled'] or humidity.installed(equipment.devices(c))
         )
     if recheck:

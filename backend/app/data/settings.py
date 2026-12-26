@@ -8,7 +8,18 @@ def current(c):
         group = templates if row['kind'] == 'template' else cfg['scenes']
         if row['id'] in group:
             group[row['id']].update(load(row['value']))
+    for row in c.execute("SELECT id,config FROM scenes WHERE id GLOB 'custom-*'"):
+        cfg['scenes'][row['id']] = load(row['config'])
     return cfg
+
+
+def delete_custom(c, key):
+    c.execute('DELETE FROM scenes WHERE id=?',(key,))
+
+
+def save_custom(c, key, values):
+    c.execute('INSERT INTO scenes VALUES(?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config',
+              (key, dump(values)))
 
 
 def save(c, kind, key, values):

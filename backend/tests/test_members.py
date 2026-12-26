@@ -76,7 +76,7 @@ def test_role_matrix_and_operator_records(client):
     for method, path in (
         ('PUT','floor-plan'), ('POST','furniture/import'), ('POST','rooms'),
         ('DELETE','devices/lamp-01'), ('POST','members'), ('PATCH',f'members/{member_id}'),
-        ('PUT',f'members/{member_id}/password'), ('PUT','furniture-types/sofa'), ('PUT','scenes/home'),
+        ('PUT',f'members/{member_id}/password'), ('PUT','furniture-types/sofa'), ('PUT','scenes/home'), ('PUT','custom-scenes/custom-x'), ('DELETE','custom-scenes/custom-x'),
         ('POST','env/latest'), ('PUT','automation'), ('POST','devices/lamp-01/simulation?mode=offline'),
         ('GET','furniture/export'), ('GET','members'), ('GET','audit'),
     ):
@@ -163,7 +163,7 @@ def test_v1_migration_and_persistent_credentials(tmp_path, monkeypatch):
         add_account(client, 'resident', 'member')
         add_account(client, 'visitor', 'guest')
         with sqlite3.connect(file) as conn:
-            assert conn.execute('PRAGMA user_version').fetchone()[0] == 4
+            assert conn.execute('PRAGMA user_version').fetchone()[0] == 5
             salted = [r[0] for r in conn.execute(
                 "SELECT password_hash FROM members WHERE username IN ('resident','visitor')"
             )]

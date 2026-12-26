@@ -144,6 +144,38 @@ def test_scene(client):
     assert client.get('/api/scene-runs/not-found').status_code == 404
 
 
+@pytest.mark.parametrize('mode,proceed,first_status,curtain_status',[
+    ('timeout',False,'timeout','skipped'),
+    ('timeout',True,'timeout','success'),
+    ('reject',False,'failed','skipped'),
+    ('takeover',False,'skipped','success'),
+])
+def test_scene_failure_policy(client,mode,proceed,first_status,curtain_status):
+    assert client.post('/api/demo').is_success
+    assert client.put('/api/scenes/home',json=dict(
+        name='回家',room='客厅',opening=80,brightness=80,colorTemp=4200,
+        delayMs=10,continueOnError=proceed)).is_success
+    if mode=='takeover':
+        assert client.post('/api/devices/lamp-01/takeover').is_success
+    else:
+        assert client.post('/api/devices/lamp-01/simulation?mode='+mode).is_success
+    assert client.post('/api/scenes/home/runs',json={'requestId':'timeout-policy'}).status_code==202
+    for _ in range(120):
+        run=client.get('/api/scene-runs/timeout-policy').json()
+        if run['status']!='pending':
+            break
+        time.sleep(.05)
+    first,*rest=run['actions']
+    assert first['device']=='lamp-01' and first['status']==first_status
+    if mode=='timeout':
+        assert '超时' in first['reason']
+    assert any(a['device']=='lamp-01' for a in rest)
+    assert all(a['status']=='skipped' for a in rest if a['device']=='lamp-01')
+    assert any('opening' in a['action'] for a in rest)
+    assert all(a['status']==curtain_status for a in rest if 'opening' in a['action'])
+    assert run['status']==('partial' if curtain_status=='success' else 'failed')
+
+
 def test_evening_sleep_and_away_device_associations(client):
     assert client.post('/api/demo').is_success
     devices=client.get('/api/devices').json()['devices']
@@ -440,3 +472,35 @@ def test_bathroom_controls(client):
             return
         time.sleep(.05)
     pytest.fail('卫浴设备调节未确认')
+
+
+def test_custom_scene(client):
+    items=[dict(id=k,typeId=k,roomId='living-room',x=i+1,y=2) for i,k in enumerate(['exhaust','towel-warmer'])]
+    layout=client.put('/api/floor-plan',json=dict(baseVersion=0,walls=[],furniture=items)).json()
+    fan,towel=[o['deviceId'] for o in layout['furniture']]
+    path='/api/custom-scenes/custom-bath'
+    step=dict(device=fan,capability='power',value=True,delayMs=0)
+    scene=dict(name='洗浴',continueOnError=False,steps=[step,dict(step,capability='fan',value='高速',delayMs=120),dict(step,device=towel)])
+    for invalid in ([],[dict(step,value=1)],[dict(step,delayMs=1)],[dict(step,capability='missing')]):
+        assert client.put(path,json=dict(scene,steps=invalid)).status_code==422
+    assert client.put(path,json=scene).is_success
+    assert client.put(path,json=dict(scene,name='洗浴模式')).is_success
+    main.init()
+    assert client.get('/api/scenes').json()['custom-bath']['name']=='洗浴模式'
+    start='/api/scenes/custom-bath/runs'
+    before=time.monotonic()
+    assert client.post(start,json={'requestId':'bath'}).status_code==202
+    for _ in range(100):
+        run=client.get('/api/scene-runs/bath').json()
+        if run['status']!='pending':
+            break
+        time.sleep(.05)
+    assert run['status']=='success'
+    assert time.monotonic()-before>=.6
+    assert [a['device'] for a in run['actions']]==[fan,fan,towel]
+    assert client.put('/api/floor-plan',json=dict(baseVersion=layout['version'],walls=[],furniture=[])).is_success
+    assert client.post(start,json={'requestId':'missing'}).status_code==409
+    assert client.delete('/api/custom-scenes/home').status_code==404
+    assert client.delete(path).is_success
+    assert client.post(start,json={'requestId':'deleted'}).status_code==404
+    assert client.get('/api/scene-runs/bath').json()['status']=='success'
