@@ -3,16 +3,17 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from typing import Literal
+from datetime import datetime, timezone
 from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from pydantic import Field
-from .data import homes, equipment, members, settings, house_controls, automation as rules
+from .data import homes, equipment, members, grants, settings, house_controls, automation as rules
 from .data.db import (db, now, init, emit, config, Error, require, ROOT, IntegrityError,
                       cursor, events_since)
-from .policy import scenes, layout, access
+from .policy import scenes, layout, access, audit_info
 from .policy.layout import Model, Id, Plan, Item, Length
 from .control import bootstrap, service, house_controls as house_control_service
 
@@ -67,19 +68,26 @@ async def guard(req:Request,call_next):
         if not member:
             return fail('请重新登录',401)
         allowed = access.allowed(member['role'], req.method, path)
-        if not read:
+        track=not read or not allowed
+        if track:
             with db(write=True) as c:
-                audit_id = members.audit_start(c, member['id'], req.method, path)
+                req.state.audit_id=members.audit_start(c,member,req.method,path)
+                category,action,target=audit_info.describe(c,path,req.method)
+                req.state.audit=dict(category=category,action=action,target=target)
         response = await call_next(req) if allowed else fail('当前角色无权执行此操作',403)
-        if not read:
+        if track:
+            if not allowed:
+                req.state.audit['reason']='当前角色无权执行此操作'
             with db(write=True) as c:
-                members.audit_finish(c, audit_id, response.status_code)
+                members.audit_finish(c,req.state.audit_id,response.status_code,**req.state.audit)
     response.headers['Cache-Control'] = 'no-store'
     return response
 
 
 @app.exception_handler(Error)
-async def problem(_,exc):
+async def problem(req,exc):
+    if hasattr(req.state,'audit'):
+        req.state.audit['reason']=str(exc)
     return fail(str(exc),exc.status)
 
 
@@ -109,6 +117,7 @@ class Password(Model):
 
 
 class NewMember(Password):
+    ordinary: bool = True
     username: str = Field(pattern=r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$')
     role: access.Role
 
@@ -124,13 +133,17 @@ async def login(body:Login,req:Request,response:Response):
         account = members.find(c, body.username)
     stored = account['password_hash'] if account else None
     verified = await run_in_threadpool(access.verify, body.password, stored)
-    require(verified and account and account['active'], '账号或密码错误',401)
+    if not verified or not account or not account['active']:
+        with db(write=True) as c:
+            members.event(c,account,'账号','登录失败',body.username,401)
+        raise Error('账号或密码错误',401)
     token = secrets.token_urlsafe()
     with db(write=True) as c:
         account = members.get(c, account['id'])
         require(account['active'] and account['password_hash'] == stored, '账号或密码错误',401)
         members.remove_session(c, req.cookies.get('session'))
         members.add_session(c, token, now()+SESSION_SECONDS, account['id'])
+        members.event(c,account,'账号','登录',account['username'])
     response.set_cookie('session', token, httponly=True, samesite='strict',
                         secure=req.url.scheme == 'https', max_age=SESSION_SECONDS)
     return {'ok':True, 'demo':DEMO, 'member':members.public(account)}
@@ -145,6 +158,9 @@ async def session(req:Request):
 @app.delete('/api/session')
 async def logout(req:Request,response:Response):
     with db() as c:
+        actor=members.session_member(c,req.cookies.get('session'))
+        if actor:
+            members.event(c,actor,'账号','退出登录',actor['username'])
         members.remove_session(c,req.cookies.get('session'))
     response.delete_cookie('session')
     return {'ok':True}
@@ -162,12 +178,26 @@ async def create_member(body:NewMember,req:Request):
     with db(write=True) as c:
         actor = members.session_member(c, req.cookies.get('session'))
         require(actor and actor['role'] == 'admin', '管理员会话已失效', 401)
-        return members.create(c, body.username, digest, body.role)
+        account=members.create(c,body.username,digest,body.role)
+        req.state.audit.update(target=body.username,action='创建'+audit_info.ROLES[body.role]+'账号')
+        if body.role=='guest' and body.ordinary:
+            options=grants.choices(c)
+            selected=grants.recommended(options)
+            if selected:
+                expires=now()+86400
+                grants.save(c,account['id'],selected,expires)
+                members.event(c,actor,'访客授权','普通访客授权 24 小时',body.username,
+                              reason=grant_description(c,selected,expires))
+        return account
 
 
 @app.patch('/api/members/{member_id}')
-async def edit_member(member_id:int,body:MemberAccess):
+async def edit_member(member_id:int,body:MemberAccess,req:Request):
     with db(write=True) as c:
+        previous=members.get(c,member_id)
+        if previous['role']!=body.role or not body.active:
+            grants.clear(c,member_id)
+        req.state.audit['action']=('启用' if body.active else '停用')+' · '+audit_info.ROLES[body.role]
         return members.update(c, member_id, body.role, body.active)
 
 
@@ -181,10 +211,55 @@ async def reset_member_password(member_id:int,body:Password,req:Request):
     return {'ok':True}
 
 
-@app.get('/api/audit')
-async def audit():
+def grant_description(c,devices,expires):
+    names={d['id']:d['name'] for d in grants.choices(c)}
+    summary='、'.join(names[k]+('（可控制）' if v=='control' else '（仅查看）') for k,v in devices.items())
+    end=datetime.fromtimestamp(expires,timezone.utc).astimezone().strftime('%Y-%m-%d %H:%M %z') if expires else '长期有效'
+    return summary+' · '+end
+
+
+class Grant(Model):
+    devices: dict[Id,Literal['view','control']]
+    expires: float | None = Field(le=253402214399)
+
+
+@app.get('/api/members/{member_id}/access')
+async def guest_access(member_id:int):
     with db() as c:
-        return members.audit_recent(c)
+        require(members.get(c,member_id)['role']=='guest','仅访客可以授权')
+        options=grants.choices(c)
+        return grants.current(c,member_id)|dict(options=options,recommended=grants.recommended(options))
+
+
+@app.put('/api/members/{member_id}/access')
+async def grant_access(member_id:int,body:Grant,req:Request):
+    require(body.devices,'请至少选择一台设备，或使用撤销授权')
+    with db(write=True) as c:
+        entry=grants.save(c,member_id,body.devices,body.expires)
+        controls=list(body.devices.values()).count('control')
+        req.state.audit['action']=f'授权控制 {controls} 台、仅查看 {len(body.devices)-controls} 台'
+        req.state.audit['reason']=grant_description(c,body.devices,body.expires)
+        return entry
+
+
+@app.delete('/api/members/{member_id}/access')
+async def revoke_access(member_id:int):
+    with db(write=True) as c:
+        require(members.get(c,member_id)['role']=='guest','仅访客可以撤销授权')
+        grants.clear(c,member_id)
+    return {'ok':True}
+
+
+@app.get('/api/audit')
+@app.get('/api/my-audit')
+async def audit(req:Request,member:int|None=None,start:float=0,end:float=1e12,
+                category:str='',result:str='',q:str='',before:int|None=None):
+    require(start<=end,'时间范围无效')
+    actor=req.state.member
+    mid=member if actor['role']=='admin' and req.url.path=='/api/audit' else actor['id']
+    with db(write=True) as c:
+        grants.expire(c)
+        return members.audit_recent(c,mid,start,end,category,result,q,before)
 
 
 @app.get('/api/rooms')
@@ -232,9 +307,12 @@ async def get_plan():
 
 
 @app.put('/api/floor-plan')
-async def save_plan(body:Plan):
+async def save_plan(body:Plan,req:Request):
     with db() as c:
-        return layout.save(c,body)
+        before=homes.read(c)
+        saved=layout.save(c,body)
+        req.state.audit['target']=audit_info.layout_summary(before,saved)
+        return saved
 
 
 @app.post('/api/demo')
@@ -264,7 +342,8 @@ class Batch(Model):
 
 async def replace_items(version,items):
     plan=await get_plan()
-    return await save_plan(Plan(baseVersion=version,walls=plan['walls'],furniture=items))
+    with db(write=True) as c:
+        return layout.save(c,Plan(baseVersion=version,walls=plan['walls'],furniture=items))
 
 
 @app.post('/api/furniture/import')
@@ -313,6 +392,7 @@ class HouseControl(Model):
 
 @app.put('/api/house-controls/{key}')
 async def change_house_control(key:Literal['door','breaker'],body:HouseControl,req:Request):
+    req.state.audit['action']=(('开锁' if body.enabled else '上锁') if key=='door' else ('恢复供电' if body.enabled else '断电'))
     return house_control_service.change(key,body.enabled,body.password,req.cookies.get('session'))
 
 
@@ -335,8 +415,10 @@ class Command(Model):
 
 @app.post('/api/devices/{did}/commands',status_code=202)
 async def command(did:str,body:Command,req:Request):
-    return service.submit(did,body.capability,body.value,body.requestId,
-                          member_id=req.state.member['id'])[0]
+    audit_info.command(req,did,body)
+    entry=service.submit(did,body.capability,body.value,body.requestId,member_id=req.state.member['id'])[0]
+    req.state.audit['command_id']=body.requestId
+    return entry
 
 
 @app.get('/api/commands/{rid}')
@@ -386,12 +468,24 @@ async def release(did:str):
 
 
 @app.get('/api/guest/devices')
-async def guest_devices():
+async def guest_devices(req:Request):
     with db() as c:
-        return [
-            {key: d[key] for key in ('id','name','type','online','sync','state','updated')}
-            for d in equipment.devices(c) if d['furnitureId']
-        ]
+        return grants.visible(c,req.state.member['id'],config()['capabilities'])
+
+
+@app.post('/api/guest/devices/{did}/commands')
+async def guest_command(did:Id,body:Command,req:Request):
+    actor=req.state.member
+    require(actor['role']=='guest','仅用于访客控制',403)
+    entry,task=service.submit(did,body.capability,body.value,body.requestId,
+                              'guest',actor['id'],req.cookies.get('session'))
+    audit_info.command(req,did,body)
+    req.state.audit['command_id']=body.requestId
+    # The audit page can be open while the simulated device is responding.
+    with db(write=True) as c:
+        members.audit_finish(c,req.state.audit_id,202,**req.state.audit)
+    status,reason=await asyncio.shield(task) if task else (entry['status'],entry['reason'])
+    return dict(status=status,reason=reason)
 
 
 class Environment(Model):
@@ -423,7 +517,8 @@ async def sample_env(body:Environment):
 
 
 @app.put('/api/automation')
-async def automation(enabled:bool):
+async def automation(enabled:bool,req:Request):
+    req.state.audit['action']='开启环境自适应' if enabled else '暂停环境自适应'
     with db() as c:
         rules.set_enabled(c,enabled,'已启用' if enabled else '已暂停')
         emit(c,'automation.updated','adaptive')
@@ -475,7 +570,8 @@ class CustomScene(Model):
 
 
 @app.put('/api/custom-scenes/{key}')
-async def save_custom_scene(key:Id,body:CustomScene):
+async def save_custom_scene(key:Id,body:CustomScene,req:Request):
+    req.state.audit['target']=body.name
     require(key.startswith('custom-'),'自定义场景编号无效')
     require(body.steps[0].delayMs==0,'首个动作无需等待')
     values=body.model_dump()
@@ -503,7 +599,9 @@ class Trigger(Model):
 @app.post('/api/scenes/{key}/runs',status_code=202)
 async def trigger(key:str,body:Trigger,req:Request):
     require(key!='adaptive','未知场景',404)
-    return {'runId':scenes.start(key,body.requestId,req.state.member['id'])}
+    rid=scenes.start(key,body.requestId,req.state.member['id'])
+    req.state.audit['run_id']=rid
+    return {'runId':rid}
 
 
 @app.get('/api/scene-runs')

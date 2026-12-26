@@ -53,8 +53,8 @@ def history(c, did, capability, start, end, page):
     return [dict(r)|{'value':load(r['value'])} for r in rows][::-1]
 
 
-def set_hold(c, did, until):
-    c.execute('UPDATE devices SET hold=? WHERE id=? AND hold_pinned=0', (until,did))
+def set_hold(c, did, until, guest=None):
+    c.execute('UPDATE devices SET hold=?,guest_hold=? WHERE id=? AND hold_pinned=0', (until,guest,did))
 
 
 def held(device):
@@ -62,14 +62,14 @@ def held(device):
 
 
 def pin_hold(c, did):
-    c.execute('UPDATE devices SET hold=0,hold_pinned=1 WHERE id=?', (did,))
+    c.execute('UPDATE devices SET hold=0,guest_hold=NULL,hold_pinned=1 WHERE id=?', (did,))
 
 
 def end_hold(c, did):
     time=now()
     return c.execute(
         'UPDATE devices SET hold=CASE WHEN hold_pinned=1 THEN ? WHEN hold>0 THEN MIN(hold,?) ELSE 0 END, '
-        'hold_pinned=0 WHERE id=?', (time,time,did),
+        'guest_hold=NULL,hold_pinned=0 WHERE id=?', (time,time,did),
     ).rowcount
 
 
@@ -83,7 +83,7 @@ def expire_holds(c):
         'SELECT id FROM devices WHERE hold_pinned=0 AND hold>0 AND hold<=?',(time,)
     )]
     if expired:
-        c.execute('UPDATE devices SET hold=0 WHERE hold_pinned=0 AND hold>0 AND hold<=?',(time,))
+        c.execute('UPDATE devices SET hold=0,guest_hold=NULL WHERE hold_pinned=0 AND hold>0 AND hold<=?',(time,))
     return expired
 
 

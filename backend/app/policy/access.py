@@ -24,7 +24,8 @@ def allowed(role, method, path):
     if role == 'admin':
         return True
     if role == 'guest':
-        return method == 'GET' and path == '/api/guest/devices'
+        return (method == 'GET' and path == '/api/guest/devices') or (
+            method=='POST' and re.fullmatch(r'/api/guest/devices/[^/]+/commands',path) is not None)
     if method in ('GET', 'HEAD'):
         return not (path in ('/api/members', '/api/furniture/export')
                     or path.startswith(('/api/members/', '/api/audit')))
