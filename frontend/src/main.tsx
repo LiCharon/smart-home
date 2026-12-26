@@ -94,7 +94,7 @@ function Home({demo,member,exit,onRevoked}:{demo:boolean,member:Member,exit:()=>
  {page===controls?<HouseholdControls admin={admin}/>:page===management&&admin?<Members viewer={member} onRevoked={onRevoked}/>:
  page===configuration&&admin?<Configuration cfg={cfg} rooms={rooms} reload={reloadConfig}/>:
  page===home?<Dashboard {...{plan,cfg,rooms,scenes}} begin={admin?begin:undefined} selected={selectedDevice} pick={pick} expand={()=>go(1)} details={()=>go(0)} doorControls={()=>go(controls)}/>:
- page===3?<Scenes cfg={cfg} initialRun={run} admin={admin}/>:page===2?
+ page===3?<Scenes reload={reloadConfig} cfg={cfg} initialRun={run} admin={admin}/>:page===2?
  <Inventory {...{plan,rooms,types,dirty,begin,imported,filters,setFilters,admin}} locate={k=>{begin();pick(k)}}
  control={k=>{editing(false);pick(k);go(0)}}/>:
  <><div className="tools"><b>我的家</b><small>{dirty?'未保存':'版本 '+plan.version}</small>

@@ -35,7 +35,7 @@ export function Configuration({cfg,rooms,reload}:{cfg:Config,rooms:Room[],reload
   </section>
   <section>
    <h2>预设场景</h2>
-   {Object.entries(cfg.scenes).map(([key,scene])=><article key={key}>
+   {Object.entries(cfg.scenes).filter(([,s])=>!s.steps).map(([key,scene])=><article key={key}>
     <h3>{scene.name}</h3>
     <form aria-label={scene.name+'场景配置'} onSubmit={e=>save(e,'scenes/'+key,data=>({
      name:String(data.get('name')).trim(),room:data.get('room')||null,
@@ -44,7 +44,7 @@ export function Configuration({cfg,rooms,reload}:{cfg:Config,rooms:Room[],reload
      delayMs:Number(data.get('delayMs')),continueOnError:data.get('continueOnError')==='on'
     }))}>
      <label>场景名称<input name="name" defaultValue={scene.name} required maxLength={60}/></label>
-     <label>{key==='sleep'?'休息房间':'执行房间'}<select name="room" defaultValue={scene.room??''}>
+     <label>{key==='sleep'?'休息房间':'执行房间'}<select name="room" disabled={key==='away'} defaultValue={key==='away'?'':scene.room??''}>
       <option value="">全屋</option>
       {scene.room&&!rooms.some(r=>r.name===scene.room)&&<option>{scene.room}</option>}
       {rooms.map(r=><option key={r.id}>{r.name}</option>)}

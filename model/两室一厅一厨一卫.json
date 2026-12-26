@@ -674,6 +674,45 @@
         "height": 0.3,
         "deviceId": "dehumidifier-fc11be16147144f084f80661f291cd54",
         "unbound": false
+      },
+      {
+        "id": "bath-bath-heater",
+        "typeId": "bath-heater",
+        "roomId": "bath",
+        "name": "卫生间暖风浴霸",
+        "x": 5.36,
+        "y": 0.66,
+        "rotation": 0,
+        "width": 0.6,
+        "height": 0.3,
+        "deviceId": "demo-bath-heater",
+        "unbound": false
+      },
+      {
+        "id": "bath-exhaust",
+        "typeId": "exhaust",
+        "roomId": "bath",
+        "name": "卫生间排气扇",
+        "x": 4.62,
+        "y": 0.16,
+        "rotation": 0,
+        "width": 0.32,
+        "height": 0.14,
+        "deviceId": "demo-exhaust",
+        "unbound": false
+      },
+      {
+        "id": "bath-towel-warmer",
+        "typeId": "towel-warmer",
+        "roomId": "bath",
+        "name": "卫生间电热毛巾架",
+        "x": 4.74,
+        "y": 2.61,
+        "rotation": 0,
+        "width": 0.6,
+        "height": 0.16,
+        "deviceId": "demo-towel-warmer",
+        "unbound": false
       }
     ]
   }

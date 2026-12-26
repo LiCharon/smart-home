@@ -71,3 +71,27 @@ def test_latest_sample_is_applied_after_an_inflight_scene(family):
     sample(client,29)
     sample(client,85)
     await_power(client,(False,True))
+
+
+def test_away_survives_restart_and_manual_override(family):
+    client,devices=family
+    sample(client,90)
+    await_power(client,(False,True))
+    assert client.post('/api/scenes/away/runs',json={'requestId':'leave'}).is_success
+    await_power(client,(False,False))
+    main.init()
+    assert client.get('/api/devices').json()['rule']['away']
+    for humidity in (90,20):
+        sample(client,humidity)
+        await_power(client,(False,False))
+    path='/api/devices/'+devices['dehumidifier']
+    assert client.post(path+'/commands',json=dict(capability='power',value=True,requestId='manual')).is_success
+    await_power(client,(False,True))
+    sample(client,90)
+    await_power(client,(False,True))
+    assert client.post(path+'/release').is_success
+    assert client.post('/api/scenes/away/runs',json={'requestId':'leave-again'}).is_success
+    await_power(client,(False,False))
+    assert client.post('/api/scenes/home/runs',json={'requestId':'return'}).is_success
+    await_power(client,(False,True))
+    assert not client.get('/api/devices').json()['rule']['away']

@@ -90,7 +90,7 @@ def check():
         expect(panel.locator('.trend circle')).to_have_count(2)
         expect(panel.get_by_role('slider')).to_be_enabled()
         boxes = [pin.bounding_box() for pin in page.locator('.pin').all()]
-        assert len(boxes)==14
+        assert len(boxes)==17
         for i,a in enumerate(boxes):
             for b in boxes[:i]:
                 assert (a['x']+a['width']<=b['x'] or b['x']+b['width']<=a['x'] or

@@ -15,6 +15,10 @@ def rule(c):
     return dict(c.execute('SELECT * FROM automation_rules').fetchone())
 
 
+def set_away(c, away):
+    c.execute('UPDATE automation_rules SET away=?', (away,))
+
+
 def set_enabled(c, enabled, reason):
     c.execute('UPDATE automation_rules SET enabled=?,reason=?', (enabled,reason))
 

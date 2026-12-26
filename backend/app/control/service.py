@@ -19,6 +19,14 @@ def report(c,did,changes):
     emit(c,'state.updated',did)
 
 
+def validate_action(d,cap,value):
+    rule=config()['capabilities'][d['type']].get(cap)
+    valid=type(rule)==bool and type(value)==bool
+    if isinstance(rule,list):
+        valid=(type(value)==int and rule[0]<=value<=rule[1]) if type(rule[0])==int else type(value)==str and value in rule
+    require(valid,'能力只读、未知或参数越界')
+
+
 def submit(did,cap,value,rid,source='manual',member_id=None):
     with db(write=True) as c:
         old=equipment.command(c,rid)
@@ -31,11 +39,7 @@ def submit(did,cap,value,rid,source='manual',member_id=None):
         devices=equipment.devices(c)
         d=next((d for d in devices if d['id']==did),None)
         require(d,'设备不存在',404)
-        rule=config()['capabilities'][d['type']].get(cap)
-        valid=type(rule)==bool and type(value)==bool
-        if isinstance(rule,list):
-            valid=(type(value)==int and rule[0]<=value<=rule[1]) if type(rule[0])==int else value in rule
-        require(valid,'能力只读、未知或参数越界')
+        validate_action(d,cap,value)
         require(not d['sync'] and not equipment.has_pending_command(c,did),'设备执行中或等待同步',409)
         if source=='manual':
             equipment.set_hold(c,did,now()+config()['automation']['holdSeconds'])
