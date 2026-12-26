@@ -80,3 +80,9 @@
 .dashboard .homeDoor{margin-top:8px;background:#e5f5ef;color:#234f41;padding:5px 9px;font-size:13px;font-weight:650;border-radius:8px}
 .dashboard .homeDoor[data-open=true]{background:#fff1da;color:#824409}
 .dashboard .homeDoor svg{width:16px;height:16px}
+
+.deviceTabs{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 12px}
+.deviceTabs button{display:flex;gap:5px;align-items:center;border-radius:10px;padding:6px 9px;font-size:13px;color:#375879;background:#ffffffb8}
+.deviceTabs button span{font-size:12px;opacity:.8}
+.deviceTabs button[aria-pressed=true]{background:#176ddb;color:white}
+.dashboard .awayMark{display:inline-block;background:#fff0cc;color:#805413;border-radius:9px;padding:5px 8px;font-size:13px}

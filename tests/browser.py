@@ -99,7 +99,7 @@ def check():
         with tempfile.TemporaryDirectory() as demo,server(demo) as (url,pwd):
             login(url,pwd)
             hit('载入演示家庭')
-            expect(page.locator('.appliance')).to_have_count(14)
+            expect(page.locator('.appliance')).to_have_count(6)
             expect(page.locator('.quick')).to_contain_text('客厅灯')
             hit('控制与历史')
             page.locator('.stepper button').last.wait_for()
@@ -141,7 +141,7 @@ def check():
             cdp.send('Network.setCacheDisabled',{'cacheDisabled':True})
             for i in range(5):
                 page.reload(wait_until='domcontentloaded')
-                page.wait_for_function("document.querySelectorAll('.appliance').length===14&&!!document.querySelector('[role=switch]')")
+                page.wait_for_function("document.querySelectorAll('.appliance').length===6&&!!document.querySelector('[role=switch]')")
                 timings.append(page.evaluate("performance.now()"))
             print('dashboard cards ready ms',timings)
             hit('平面图')
