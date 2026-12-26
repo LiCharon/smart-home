@@ -1,7 +1,7 @@
 from math import floor
 from uuid import uuid4
 import asyncio
-from ..data import automation, homes, equipment, settings, house_controls
+from ..data import automation, homes, equipment, settings, house_controls, members, grants
 from ..data.db import db, now, config, emit, Error, require
 from ..control import service
 from . import humidity
@@ -196,6 +196,8 @@ def start(key,rid,member_id=None):
         steps=[(did,f'{name} · {cap} = {val}') for did,name,cap,val in actions]
         sampled_at=automation.latest(c).get('time',0)
         automation.insert_run(c,rid,key,why,cfg,steps,member_id)
+        if key=='adaptive':
+            members.event(c,None,'自动调节','环境自动调节','全屋',202,rid)
         emit(c,'scene.updated',rid)
     service.launch(run(key,rid,actions,cfg,member_id,sampled_at,returning))
     return rid
@@ -254,6 +256,7 @@ async def watch_takeovers():
     while True:
         await asyncio.sleep(.5)
         with db() as c:
+            grants.expire(c)
             ready=equipment.has_expired_holds(c) and not automation.running(c) and not equipment.any_pending(c)
         if not ready:
             continue

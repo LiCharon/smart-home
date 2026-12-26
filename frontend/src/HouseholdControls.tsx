@@ -14,6 +14,7 @@ function ControlCard({control,title,state,allow}:{control:Control,title:string,s
  async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault()
   if(busy)return
+  if(!door&&state&&!confirm('确认切断全屋电力？设备控制和场景将暂停。'))return
   setBusy(true)
   setError('')
   try{

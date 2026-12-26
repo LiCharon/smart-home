@@ -2,7 +2,7 @@
 import secrets
 import tempfile
 
-from browser import expect, server, sign_in, sync_playwright
+from browser import root, expect, server, sign_in, sync_playwright
 
 
 def check_layout(page, *, wide):
@@ -59,6 +59,31 @@ def check():
         expect(admin.get_by_role('heading', name='物品模板')).to_be_visible()
         expect(admin.get_by_role('heading', name='预设场景')).to_be_visible()
 
+        admin.get_by_role('button',name='成员管理',exact=True).click()
+        visitor=admin.get_by_role('article').filter(has=admin.get_by_role('heading',name='visitor',exact=True))
+        visitor.get_by_role('button',name='设备授权').click()
+        panel=admin.get_by_role('dialog')
+        panel.get_by_label('留宿访客房间').select_option('second')
+        expect(panel.get_by_label('次卧吊灯权限')).to_have_value('control')
+        expect(panel.get_by_label('授权有效期')).to_have_value('72')
+        panel.get_by_role('button',name='普通访客 · 24 小时').click()
+        expect(panel.get_by_label('次卧吊灯权限')).to_have_value('')
+        expect(panel.get_by_label('授权有效期')).to_have_value('24')
+        panel.get_by_label('授权有效期').select_option('8')
+        panel.get_by_label('客厅窗帘权限').select_option('view')
+        admin.set_viewport_size({'width':390,'height':844})
+        assert panel.evaluate('e=>e.scrollWidth<=e.clientWidth')
+        admin.set_viewport_size({'width':1366,'height':768})
+        admin.screenshot(path=str(root/'runtime'/'p1-access.png'))
+        panel.get_by_role('button',name='保存授权').click()
+        expect(panel).to_have_count(0)
+        sign_in(guest,password,'visitor')
+        expect(guest.locator('.guestDevices li')).to_have_count(6)
+        expect(guest.locator('.guestDevices')).not_to_contain_text('卧室')
+        lamp=guest.get_by_role('switch',name='客厅灯开关')
+        lamp.click()
+        expect(lamp).to_have_attribute('aria-checked','true')
+        guest.screenshot(path=str(root/'runtime'/'p1-guest.png'),full_page=True)
         sign_in(resident, password, 'resident')
         expect(resident.get_by_role('button', name='家庭首页', exact=True)).to_be_visible()
         expect(resident.get_by_role('button', name='成员管理', exact=True)).to_have_count(0)
@@ -70,7 +95,10 @@ def check():
         resident.get_by_role('button', name='离家', exact=True).click()
         expect(resident.get_by_text('操作者 resident', exact=True)).to_be_visible()
 
-        sign_in(guest, password, 'visitor')
+        expect(guest.get_by_text('离家期间仅可查看').first).to_be_visible()
+        resident.get_by_role('button',name='操作记录',exact=True).click()
+        expect(resident.get_by_role('heading',name='我的操作记录')).to_be_visible()
+        expect(resident.locator('.auditTable')).not_to_contain_text('visitor')
         expect(guest.get_by_role('heading', name='设备状态', exact=True)).to_be_visible()
         expect(guest.locator('.guestDevices li').first).to_be_visible()
         expect(guest.get_by_role('switch')).to_have_count(0)
@@ -84,11 +112,37 @@ def check():
         check_layout(admin, wide=True)
         with admin.expect_response('**/api/audit'):
             admin.get_by_role('button', name='刷新记录').click()
-        expect(admin.get_by_role('cell').filter(has_text='PATCH /api/members/').first).to_be_visible()
+        expect(admin.get_by_text('停用 · 普通成员 resident',exact=True)).to_be_visible()
+        visitor.get_by_role('button',name='设备授权').click()
+        admin.once('dialog',lambda d:d.accept())
+        panel.get_by_role('button',name='撤销授权').click()
+        expect(guest.get_by_text('暂无授权设备，请联系管理员。')).to_be_visible()
         check_layout(admin, wide=True)
         admin.set_viewport_size({'width':390,'height':844})
         check_layout(admin, wide=False)
         expect(resident.get_by_label('成员账号', exact=True)).to_be_visible(timeout=10000)
+        admin.set_viewport_size({'width':1366,'height':768})
+        admin.get_by_role('button', name='操作记录', exact=True).click()
+        expect(admin.get_by_text('开启 客厅灯',exact=True)).to_be_visible()
+        admin.screenshot(path=str(root/'runtime'/'p1-audit.png'))
+        admin.locator('select[name=category]').select_option(label='设备')
+        admin.get_by_label('搜索记录').fill('客厅灯')
+        admin.get_by_role('button',name='查询',exact=True).click()
+        expect(admin.locator('.auditTable tbody tr')).to_have_count(1)
+        admin.get_by_role('button',name='重置',exact=True).click()
+        admin.get_by_text('执行场景 离家',exact=True).click()
+        admin.get_by_role('button',name='查看逐步回执').click()
+        expect(admin.locator('.basis')).to_contain_text('离家')
+        admin.get_by_role('button',name='门锁与总闸',exact=True).click()
+        admin.get_by_label('电力总闸密码').fill('00000000')
+        dialogs=[]
+        def cancel(dialog):
+            dialogs.append(dialog.message)
+            dialog.dismiss()
+        admin.once('dialog',cancel)
+        admin.get_by_role('button',name='切断电力').click()
+        assert dialogs and '切断全屋电力' in dialogs[0]
+        assert admin.request.get(url+'/api/house-controls').json()['breaker']
         assert not errors, errors
         browser.close()
 

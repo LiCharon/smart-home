@@ -16,6 +16,8 @@ def rule(c):
 
 
 def set_away(c, away):
+    if away:
+        c.execute('UPDATE devices SET hold=0,guest_hold=NULL WHERE guest_hold IS NOT NULL')
     c.execute('UPDATE automation_rules SET away=?', (away,))
 
 

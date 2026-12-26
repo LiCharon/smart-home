@@ -29,6 +29,9 @@ def replace_items(c, items):
     c.execute('DELETE FROM furniture')
     c.executemany('INSERT INTO furniture VALUES(?,?,?,?,?)',
                   [(o['id'], o['roomId'], o['typeId'], o['deviceId'], dump(o)) for o in items])
+    c.execute('DELETE FROM guest_devices WHERE NOT EXISTS (SELECT 1 FROM furniture f WHERE f.device=guest_devices.device)')
+    c.execute('UPDATE devices SET hold=0,guest_hold=NULL WHERE guest_hold IS NOT NULL AND NOT EXISTS '
+              '(SELECT 1 FROM guest_devices g WHERE g.device=devices.id AND g.member_id=devices.guest_hold)')
 
 
 def is_bound(c, did):

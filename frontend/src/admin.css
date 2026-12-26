@@ -19,3 +19,27 @@
 .guestDevices li{margin:0;display:grid;gap:6px}
 .homeHeader{height:auto;min-height:68px;flex-wrap:wrap;padding-block:8px}
 .homeHeader nav{flex-wrap:wrap}
+
+.memberSettings{grid-template-columns:minmax(19rem,1fr) minmax(0,1.65fr)}
+.adminPage .row,.grantToolbar,.grantPanel fieldset label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.adminPage .row,.grantPanel fieldset label{justify-content:space-between}
+.grantPanel::backdrop{background:#102b4c66}
+@media(min-width:1100px) and (max-width:1490px){.homeHeader nav button{padding-inline:9px}.homeHeader nav{gap:3px}}
+.grantPanel{border:0;background:#fff;width:min(680px,95vw);max-height:92dvh;overflow:auto;border-radius:18px;padding:20px;color:#183351;box-shadow:0 18px 65px #142d5140}
+.grantPanel fieldset{border:1px solid #d8e5f1;border-radius:12px;margin:14px 0;min-width:0}
+.grantPanel legend{font-weight:600;color:#1d568a;padding:0 6px}
+.grantPanel fieldset label{margin:8px 0;overflow-wrap:anywhere}
+.grantPanel p,.auditPage p,.guestPage p,.adminPage small{font-size:13px;color:#506987}
+.grantFooter{position:sticky;bottom:-20px;background:white;padding:14px 0;border-top:1px solid #dce7f3}
+.grantToolbar button:not(.primary),.grantPanel .row button,.memberSettings article>button,.auditPage button:not(.primary){border-radius:8px;background:#eaf3ff;color:#185899;padding:8px 11px}
+.guestPage .guestDevices{grid-template-columns:repeat(auto-fit,minmax(min(100%,305px),1fr))}
+.guestPage .guestDevices li{align-content:start;gap:12px;min-width:0}
+.guestPage .settings{border:0;margin:0;padding:0}
+.guestPage .stepper input[type=range]{min-width:0}
+.auditTable td{vertical-align:top;font-size:14px;overflow-wrap:anywhere}
+.auditTable summary{cursor:pointer;color:#175691}
+.auditTable th,.auditTable strong{white-space:nowrap}
+.auditTable .audit-success{color:#127865}
+.auditTable .audit-denied,.auditTable .audit-failed,.auditTable .audit-timeout{color:#aa3918}
+.auditPage .grantToolbar{margin-top:16px}
+@media(max-width:800px){.memberSettings{grid-template-columns:minmax(0,1fr)}.auditTable table{min-width:510px}.grantPanel{padding:14px}.grantFooter{bottom:-14px}}

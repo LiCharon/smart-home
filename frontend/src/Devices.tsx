@@ -125,7 +125,7 @@ export function DeviceTakeover({d,rules}:{d:Device,rules:Config['capabilities'][
 }
 
 export function DeviceSettings({d,rules,disabled,send}:{
- d:Device,rules:Config['capabilities'][string],disabled:boolean,send:(cap:string,value:Value)=>void
+ d:Pick<Device,'state'|'type'>,rules:Config['capabilities'][string],disabled:boolean,send:(cap:string,value:Value)=>void
 }){
  const entries=Object.entries(rules).filter(([cap])=>cap!=='power')
  if(!entries.length)return null

@@ -1,6 +1,6 @@
 import asyncio
-from ..data import equipment, house_controls
-from ..data.db import db, now, dump, emit, require, config
+from ..data import equipment, house_controls, grants, members
+from ..data.db import db, now, dump, emit, require, config, Error
 from ..devices.simulator import execute
 from ..policy.humidity import OPPOSITE
 
@@ -27,8 +27,12 @@ def validate_action(d,cap,value):
     require(valid,'能力只读、未知或参数越界')
 
 
-def submit(did,cap,value,rid,source='manual',member_id=None):
+def submit(did,cap,value,rid,source='manual',member_id=None,guest_token=None):
     with db(write=True) as c:
+        if source=='guest':
+            actor=members.session_member(c,guest_token)
+            require(actor and actor['id']==member_id and actor['role']=='guest','访客会话已失效',401)
+            grants.authorize(c,member_id,did)
         old=equipment.command(c,rid)
         if old:
             require((old['device'],old['capability'],old['value'],old['member_id'])==
@@ -41,8 +45,8 @@ def submit(did,cap,value,rid,source='manual',member_id=None):
         require(d,'设备不存在',404)
         validate_action(d,cap,value)
         require(not d['sync'] and not equipment.has_pending_command(c,did),'设备执行中或等待同步',409)
-        if source=='manual':
-            equipment.set_hold(c,did,now()+config()['automation']['holdSeconds'])
+        if source in ('manual','guest'):
+            equipment.set_hold(c,did,now()+config()['automation']['holdSeconds'],member_id if source=='guest' else None)
         else:
             require(not equipment.held(d),'手动接管中',409)
             if source=='adaptive' and cap=='power' and value is True and d['type'] in OPPOSITE:
@@ -51,12 +55,17 @@ def submit(did,cap,value,rid,source='manual',member_id=None):
                         '另一台湿度设备仍在运行',409)
         equipment.insert_command(c,rid,did,cap,value,source,member_id)
         emit(c,'command.updated',rid)
-    return dict(id=rid,status='pending'),launch(finish(did,cap,value,rid,d['fault']))
+    return dict(id=rid,status='pending'),launch(finish(did,cap,value,rid,d['fault'],member_id if source=='guest' else None))
 
 
-async def finish(did,cap,value,rid,fault):
+async def finish(did,cap,value,rid,fault,guest=None):
     status,reason=await execute(fault)
-    with db() as c:
+    with db(write=True) as c:
+        if guest is not None:
+            try:
+                grants.authorize(c,guest,did)
+            except Error as exc:
+                status,reason='failed',str(exc)
         if status=='success':
             report(c,did,{cap:value})
         elif status=='timeout':
