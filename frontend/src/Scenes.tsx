@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react'
 import {Check,ChevronRight,Clock,CloudSun,Droplets,History,Lightbulb,Play,Sun,Thermometer,Zap} from 'lucide-react'
 import {api,date,id,label,report,sampleDate,sceneScope,useHome,type Config,type Env} from './model'
 import './scenes.css'
+import {SceneEditor} from './SceneEditor'
 
 type RecordHead={id:string,scene:string,status:string,explanation:string,time:number}
 type Action={device:string,action:string,status:string,reason:string}
@@ -19,6 +20,7 @@ function actionText(raw:string){
   case 'colorTemp':return name+' · 色温 '+value+' K'
   case 'opening':return name+' · 开度 '+value+'%'
   case 'temperature':return name+' · 设为 '+value+' °C'
+  case 'fan':return name+' · 风速 '+value
   case 'mode':return name+' · '+value
   case 'skip':return name+' · 温控'
   default:return raw
@@ -105,7 +107,7 @@ function Environment({cfg,waiting,latest,lastAuto}:{cfg:Config,waiting:boolean,l
  const state=!environment.time?'还没有采样':!environment.online?'读数无效':fresh?'有效采样':now-environment.time>300?'读数过期，请重新采样':'历史读数'
  const disabled=waiting||posting||eventId<0
  const away=fresh&&environment.occupied===false
- const band=!fresh||away?-1:environment.lux<dark?0:environment.lux>bright?2:1
+ const band=rule.away||!fresh||away?-1:environment.lux<dark?0:environment.lux>bright?2:1
  const reason=lastAuto&&lastAuto.time>=(environment.time||0)&&lastAuto.status!=='pending'?
   '最近自动调节 · '+date(lastAuto.time)+' · '+label[lastAuto.status]:rule.reason
  async function submit(form:HTMLFormElement){
@@ -148,12 +150,14 @@ function Environment({cfg,waiting,latest,lastAuto}:{cfg:Config,waiting:boolean,l
  {hasHumidity&&<p>独立湿度控制：低于 {humidifyBelow}% 开加湿器，高于 {dehumidifyAbove}% 开除湿器，区间内两台关闭。手动接管期间保留手动设置。</p>}
  <div className="luxBands">{['低于 '+dark+' lx',dark+'–'+bright+' lx','高于 '+bright+' lx'].map((text,i)=>
  <span key={i} aria-current={band===i}>{text}<b>{['开灯','保持','关灯'][i]}</b></span>)}</div>
- <p className="autoReason" role="status">{posting?'正在提交…':!rule.enabled&&!hasHumidity?'自动调节已暂停':waiting?'场景执行中，详情见执行记录':environment.time&&environment.online&&!fresh?'等待新的有效采样。页面仍显示上次采样。':reason}</p>
+ <p className="autoReason" role="status">{posting?'正在提交…':rule.away?'离家中，采样只更新读数，执行回家后恢复自动调节。':!rule.enabled&&!hasHumidity?'自动调节已暂停':waiting?'场景执行中，详情见执行记录':environment.time&&environment.online&&!fresh?'等待新的有效采样。页面仍显示上次采样。':reason}</p>
  {held.map(d=><div className="held" key={d.id}>{d.name} · {d.hold_pinned?'持续手动接管':'手动接管中，剩余 '+Math.ceil(d.hold-now)+' 秒'}</div>)}
  </section></div>
 }
 
-export function Scenes({cfg,initialRun='',admin}:{cfg:Config,initialRun?:string,admin:boolean}){
+export function Scenes({cfg,initialRun='',admin,reload}:{cfg:Config,initialRun?:string,admin:boolean,reload:()=>Promise<void>}){
+ const [editing,edit]=useState<string|null>(null)
+ const away=useHome(s=>s.snap.rule.away)
  const eventId=useHome(s=>s.snap.eventId)
  const environment=useHome(s=>s.snap.environment)
  const [runs,set]=useState<RecordHead[]>([]),[rid,choose]=useState(initialRun),[run,detail]=useState<Run>()
@@ -177,14 +181,24 @@ export function Scenes({cfg,initialRun='',admin}:{cfg:Config,initialRun?:string,
  return <div className="scenePage">
  <div className="sceneLeft">
  <div className="row"><h1>一键场景</h1><small>{waiting?'场景执行中，请稍候':'手动接管中的设备会跳过自动动作'}</small></div>
- <div className="launchers">{Object.entries(cfg.scenes).map(([k,v])=>
+ <p className="modeNote">{away?'离家中 · 已暂停环境自动调节，手动控制仍可用。执行回家后恢复。':'离家模式未开启 · 离家会暂停环境自动调节，手动接管的设备保持原状。'}</p>
+ <div className="launchers">{Object.entries(cfg.scenes).filter(([,v])=>!v.steps).map(([k,v])=>
  <button key={k} className={k} aria-label={v.name} disabled={waiting||!ready} onClick={()=>trigger(k)}>
  <Landscape kind={k}/><b>{v.name}</b><small>{sceneScope(k,v)}{k==='evening'?' · 19:00–20:00':''}<br/>间隔 {v.delayMs||0} ms</small><i><Play/></i>
  </button>)}</div>
+ <section className="customList">
+ <div className="row"><h2>{editing===null?'自定义场景':editing?'编辑自定义场景':'新建自定义场景'}</h2>{admin&&editing===null&&<button onClick={()=>edit('')}>＋ 新建场景</button>}</div>
+ {Object.entries(cfg.scenes).map(([k,v])=>v.steps&&<div key={k} className="sequenceTools">
+  <b>{v.name}</b><small>{v.steps.length} 个动作</small>
+  {admin&&<button disabled={editing!==null} onClick={()=>edit(k)}>编辑</button>}
+  <button disabled={waiting||!ready} onClick={()=>trigger(k)}>执行场景</button>
+ </div>)}
+ {admin&&editing!==null&&<SceneEditor cfg={cfg} reload={reload} sceneKey={editing} close={()=>edit(null)}/>}
+ </section>
  <section className="records">
  <div className="row"><h2><History/>执行记录</h2>
  {runs.length>0&&<select aria-label="执行记录" value={key} onChange={e=>choose(e.target.value)}>
- {runs.map(r=><option key={r.id} value={r.id}>{new Date(r.time*1000).toLocaleString()} · {label[r.scene]||r.scene} · {label[r.status]}</option>)}</select>}</div>
+ {runs.map(r=><option key={r.id} value={r.id}>{new Date(r.time*1000).toLocaleString()} · {cfg.scenes[r.scene]?.name||label[r.scene]||r.explanation.split(' · ')[0]} · {label[r.status]}</option>)}</select>}</div>
  {!ready?<p>正在读取记录…</p>:!key?<div className="noRuns"><Clock/><b>暂无执行记录</b><p>提交环境读数，再选择上方场景查看每一步结果。</p></div>:
  run?.id===key?<Execution run={run}/>:<p>正在读取动作…</p>}
  {rid&&rid!==runs[0]?.id&&<button className="latestRun" onClick={()=>choose('')}>查看最新记录<ChevronRight/></button>}

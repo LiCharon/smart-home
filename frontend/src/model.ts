@@ -11,15 +11,16 @@ export type Item=Room & {typeId:string,roomId:string,x:number,y:number,rotation:
 export type Plan={version:number,walls:Wall[],furniture:Item[]}
 export type Value=boolean|string|number
 export type Device=Room & {type:string,room:string,state:Record<string,Value>,version:number,online:boolean,updated:number,sync:number,hold:number,hold_pinned?:boolean,fault:string,furnitureId:string}
-export type SceneConfig={name:string,room?:string|null,delayMs:number,opening:number,brightness?:number,colorTemp?:number,continueOnError:boolean}
-export const sceneScope=(key:string,scene:SceneConfig)=>key==='sleep'&&scene.room?
+export type SceneStep={device:string,capability:string,value:Value,delayMs:number}
+export type SceneConfig={name:string,steps?:SceneStep[],room?:string|null,delayMs?:number,opening?:number,brightness?:number,colorTemp?:number,continueOnError:boolean}
+export const sceneScope=(key:string,scene:SceneConfig)=>scene.steps?scene.steps.length+' 个动作':key==='sleep'&&scene.room?
  scene.room+'休息 · 全屋收尾':scene.room||'全屋'
 export type Config={furniture:Template[],capabilities:Record<string,Record<string,boolean|number[]|string[]|null>>,scenes:Record<string,SceneConfig>,automation:{maxAge:number,dark:number,bright:number,dryStart:number,dryStop:number,humidifyBelow:number,dehumidifyAbove:number}}
 export type Env={season:string,indoor:number,outdoor:number,lux:number,humidity:number,online:boolean,time?:number,occupied?:boolean|null}
-export type Command={id:string,device:string,status:string,reason:string,capability:string,operator?:string|null}
+export type Command={source?:string,id:string,device:string,status:string,reason:string,capability:string,operator?:string|null}
 export type HouseControls={door:boolean,breaker:boolean}
 export const entranceLabel=(open?:boolean)=>open===undefined?'状态待同步':open?'已解锁 · 门已打开':'已上锁 · 门已关闭'
-export type Snapshot={controls?:HouseControls,eventId:number,devices:Device[],commands:Command[],rule:{enabled:number,reason:string},environment:Env}
+export type Snapshot={controls?:HouseControls,eventId:number,devices:Device[],commands:Command[],rule:{away?:number,enabled:number,reason:string},environment:Env}
 export const empty:Plan={version:0,walls:[],furniture:[]}
 export const useHome=create<{snap:Snapshot;online:boolean;error:string}>(()=>({
  snap:{eventId:-1,devices:[],commands:[],rule:{enabled:0,reason:''},environment:{} as Env},online:false,error:''

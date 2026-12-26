@@ -88,3 +88,20 @@ body:has(.scenePage){background:linear-gradient(145deg,#e2efff,#f3f7ff 65%);min-
 @media(max-width:1200px){.scenePage{padding-inline:20px;gap:16px}.launchers button{padding-inline:12px}.launchers .landscape{width:48%}}
 @media(max-width:1000px){.scenePage{grid-template-columns:1fr}}
 @media(max-width:1180px){.launchers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.customList{background:white;border:1px solid var(--edge);border-radius:18px;margin-top:16px;padding:16px 20px}
+.customList button,.customList select,.customList input:not([type=checkbox]){font:inherit;font-size:14px;background:#f4f8fe;color:#214d89;border:1px solid #d6e4f5;border-radius:9px;padding:8px;max-width:100%}
+.customList button:hover{background:#e4efff}
+.customList button:disabled{opacity:.45}
+.customList .primary{background:#245eb5;color:white;margin-left:auto}
+.customList .primary:hover{background:#184a91}
+.sequence{padding-top:12px}
+.sequence>input{width:100%;margin-top:12px}
+.sequenceTools,.sequenceStep{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:12px;font-size:14px;overflow-wrap:anywhere}
+.sequenceTools b{margin-right:auto}
+.sequenceStep{border-top:1px solid var(--edge);padding-bottom:12px}
+.sequenceStep b{color:#4874af}
+.sequenceStep input{width:82px}
+.sequenceStep select{max-width:165px}
+.sequenceStep div{margin-left:auto}
+.scenePage .modeNote{color:#315c90}
