@@ -1,5 +1,7 @@
 # 智能家居系统
 
+**[语句控制快速上手与 DeepSeek API 配置](#语句控制与-deepseek-api-配置)** · 无密钥也能试用。[PR #7](https://github.com/LiCharon/smart-home/pull/7) 合并前，请打开 [E3 分支](https://github.com/LiCharon/smart-home/tree/codex/e3-deepseek)，选择 **Code → Download ZIP** 并解压。
+
 **第一次接手**　[智能家居系统项目导读](docs/public/了解智能家居系统.md) 介绍技术选型、五层架构、代码入口和规则取舍。协作开发请先同步 [main 分支](https://github.com/LiCharon/smart-home/tree/main)，再按下方 Windows 步骤启动。全屋有人判断和高湿除湿的验证步骤见[用户手册](docs/public/用户手册.md)。
 
 **[下载 main 最新源码](https://github.com/LiCharon/smart-home/archive/refs/heads/main.zip)** · 默认演示为 45 件物品、17 台设备，含可编辑的“洗浴模式”。
@@ -28,6 +30,45 @@ $env:HOME_PORT = '8766'
 自定义数据库的初始账号 JSON 位于数据库同目录，例如 `demo45.initial-accounts.json`。该文件记录初始密码。之后在“成员管理”重置的密码以数据库为准。
 
 已有 E1 布局时，可在旧服务关闭后把 SQLite 文件复制到新项目，或用 `HOME_DB` 指向已有文件的副本。启动会保留布局与历史并清除共享口令会话。管理员在“成员管理”维护独立账号，在“家庭配置”编辑模板名称、默认尺寸和已有场景参数。
+
+## 语句控制与 DeepSeek API 配置
+
+管理员和普通成员可以用一句话控制一台已绑定的设备。访客仍使用原有的授权面板。门锁和总闸请在“门锁与总闸”中单独验证。
+
+### 先试一条指令
+
+1. 按上方 [Windows 启动步骤](#在-windows-启动)完成构建，打开[本机工作台](http://127.0.0.1:8765/)。首次使用时以管理员登录，点击“载入演示家庭”。已有户型可直接使用已保存的设备。
+2. 在家庭首页顶部点击 **语句控制**，勾选 **仅本地解析**，输入“打开客厅灯”，点击 **解析指令**。这一步无需 API 密钥。
+3. 核对房间、设备、动作与参数，在 120 秒内点击 **确认执行**。确认前可取消。执行后在“控制与历史”查看状态，在“操作记录”查看操作者和执行结果。
+
+| 试试这样说 | 预期结果 |
+|---|---|
+| 打开灯 | 匹配多盏灯时，先选择一盏再确认 |
+| 把客厅空调调到 26 度 | 设置目标温度，开机需另发一条指令 |
+| 把主卧窗帘打开一半 | 将开度设为 50% |
+
+### 配置并验证 DeepSeek API
+
+1. 准备 Python 3.11 或更高版本。在 [DeepSeek 开放平台](https://platform.deepseek.com/api_keys)创建个人 API Key。启动器已配置官方接口 `https://api.deepseek.com/chat/completions` 和模型 `deepseek-flash`，无需改源码。
+2. 用 Ctrl+C 停止上面的服务，在包含 `run_e3.py` 的仓库根目录打开 PowerShell，运行接口自检。
+
+   ```powershell
+   .\backend\.venv\Scripts\python.exe run_e3.py --check
+   ```
+
+   在终端提示处粘贴密钥并回车，输入时不会显示字符。自检会发送一次模拟指令，可能消耗少量额度，不会控制设备。看到“DeepSeek 模型验证成功”后继续。
+
+3. 在同一目录启动独立演示。启动器优先读取 `DEEPSEEK_API_KEY` 环境变量。若未设置，请按提示再次输入密钥，直接回车会使用本地规则。
+
+   ```powershell
+   .\backend\.venv\Scripts\python.exe run_e3.py
+   ```
+
+4. 打开 [E3 演示工作台](http://127.0.0.1:8773/)。这里使用独立数据库，请从 `runtime/e3-demo.initial-accounts.json` 读取管理员账号，首次登录后载入演示家庭。打开“语句控制”，取消勾选“仅本地解析”，输入“打开客厅灯”并解析。
+
+**如何确认模型生效？** 预览显示“模型解析”表示本次采用了模型结果。显示“本地关键词解析”表示使用了本地规则。接口不可用或返回异常时会尝试自动降级。若一直使用本地规则，检查勾选状态、密钥、网络和账户余额，再运行自检。
+
+**隐私提示**　在线解析会发送输入语句和候选设备信息。请勿在语句中输入密码，或将密钥写入源码、截图和 Git。更多设备示例、离线启动与测试命令见 [E3 使用说明](docs/public/E3-DeepSeek.md)。
 
 ## 访客授权与操作记录
 
