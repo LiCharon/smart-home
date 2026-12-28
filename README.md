@@ -31,7 +31,7 @@ $env:HOME_PORT = '8766'
 
 ## 语句控制与 DeepSeek API 配置
 
-**试用 E3 分支**　[PR #7](https://github.com/LiCharon/smart-home/pull/7) 合并前，请打开 [E3 分支](https://github.com/LiCharon/smart-home/tree/codex/e3-deepseek)，选择 **Code → Download ZIP** 并解压。
+使用 [main 分支](https://github.com/LiCharon/smart-home/tree/main) 即可。离线模式支持“请帮忙打开客厅灯”和“打开客厅灯光”等说法。查询设备状态请使用设备面板。
 
 管理员和普通成员可以用一句话控制一台已绑定的设备。访客仍使用原有的授权面板。门锁和总闸请在“门锁与总闸”中单独验证。
 
