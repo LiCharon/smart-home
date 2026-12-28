@@ -14,6 +14,7 @@ from .data import homes, equipment, members, grants, settings, house_controls, a
 from .data.db import (db, now, init, emit, config, Error, require, ROOT, IntegrityError,
                       cursor, events_since)
 from .policy import scenes, layout, access, audit_info
+from .language.router import router as language_router
 from .policy.layout import Model, Id, Plan, Item, Length
 from .control import bootstrap, service, house_controls as house_control_service
 
@@ -36,6 +37,7 @@ async def lifespan(app):
 
 
 app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+app.include_router(language_router)
 
 
 def authenticated(request):

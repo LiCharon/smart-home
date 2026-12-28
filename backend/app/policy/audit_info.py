@@ -11,6 +11,8 @@ def describe(c,path,method):
     if parts[0]=='guest' and len(parts)>1:
         parts=parts[1:]
     area,key,op=(parts+['',''])[:3]
+    if area=='language' and key in ('preview','confirm'):
+        return '设备','语句预览' if key=='preview' else '语句控制',''
     if area=='devices':
         target=next((d['name'] for d in equipment.devices(c) if d['id']==key),key)
         action={'commands':'控制设备','takeover':'持续接管','release':'解除接管','simulation':'模拟设备反馈'}.get(op,'删除设备')
