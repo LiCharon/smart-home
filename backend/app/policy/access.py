@@ -4,7 +4,7 @@ import secrets
 from typing import Literal
 
 Role = Literal['admin', 'member', 'guest']
-CONTROL = re.compile(r'/api/(devices/[^/]+/(commands|release|takeover)|scenes/[^/]+/runs)')
+CONTROL = re.compile(r'/api/(devices/[^/]+/(commands|release|takeover)|scenes/[^/]+/runs|language/(preview|confirm))')
 DUMMY_HASH = f'{"0" * 32}:{"0" * 128}'
 
 

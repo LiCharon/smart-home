@@ -1,0 +1,24 @@
+.homeHeader nav .language-entry {color:#115ccf;background:#ebf3ff;gap:6px}
+@media (min-width:1200px) and (max-width:1490px) {
+  .homeHeader nav:has(.language-entry) button {padding-inline:11px;font-size:14px}
+}
+.language-control {width:min(530px,94vw);max-height:92dvh;padding:24px;border:0;border-radius:18px;color:#15375a;background:white;box-shadow:0 16px 64px #18355a29}
+.language-control::backdrop {background:#12294370}
+.language-heading,.language-actions,.language-samples,.language-choices,.language-control form {display:flex;align-items:center;gap:8px}
+.language-heading {justify-content:space-between}
+.language-heading h2 {margin:0}
+.language-control p {margin:12px 0;font-size:14px;color:#405777}
+.language-control form input {flex:1;min-width:0;padding:11px;border:1px solid #b7c8e4;border-radius:9px}
+.language-samples,.language-choices {flex-wrap:wrap;margin-top:12px}
+.language-samples {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.language-samples button,.language-choices button {font-size:13px;padding:7px 10px;color:#174c96;background:#f1f6ff;white-space:normal;overflow-wrap:anywhere}
+.language-control label {justify-content:flex-start;gap:6px;margin:16px 0 6px;font-size:14px}
+.language-control small {display:block;line-height:1.6;color:#526688}
+.language-control [role=status] {color:#164994;font-weight:600;overflow-wrap:anywhere;margin-bottom:0}
+.language-control [role=status]:empty {display:none}
+.language-preview {padding:16px;margin-top:18px;background:#f2f7ff;border-radius:12px}
+.language-preview dl {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.language-preview dt {font-size:12px;color:#506784}
+.language-preview dd {margin:3px 0 0;overflow-wrap:anywhere;font-weight:600}
+.language-preview p {font-size:13px}
+.language-actions {justify-content:flex-end}
