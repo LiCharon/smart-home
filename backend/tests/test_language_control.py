@@ -294,3 +294,28 @@ def test_failures_preserve_last_confirmed_state(client):
         assert any(r['command_id'] == command['id'] and r['detail'] == command['reason'] for r in audit)
         lamp = next(d for d in client.get('/api/devices').json()['devices'] if d['id'] == 'lamp-01')
         assert not lamp['state']['power']
+
+
+def test_local_phrasing(client):
+    for phrase in ('打开客厅灯光', '请帮忙打开客厅灯', '可以帮忙打开客厅灯吗？'):
+        result = client.post('/api/language/preview', json={'text': phrase, 'localOnly': True})
+        assert result.status_code == 200, phrase
+        assert result.json()['parameter'] == '打开'
+
+
+def test_wrong_model_without_full_keyword_match(client, monkeypatch):
+    async def wrong(text, pool, rules):
+        action, value = ('brightness', 65) if '亮度' in text else ('power', False)
+        return intents.Intent(room=pool[0].room, device=pool[0].id, action=action, parameter=value)
+
+    monkeypatch.setattr(router, 'model_intent', wrong)
+    for phrase in ('客厅灯现在亮着吗？', '客厅灯开着没', '客厅灯亮度是多少',
+                   '劳驾打开客厅灯', '劳驾开一下客厅灯', '客厅空调调成二十六度',
+                   '把客厅灯亮度调整到35%', '客厅灯调成百分之三十五亮度'):
+        result = preview(client, phrase)
+        assert result.status_code == 422, (phrase, result.json().get('parameter'))
+        assert 'token' not in result.json()
+    for phrase in ('请帮忙打开客厅灯', '帮我开一下客厅灯'):
+        result = preview(client, phrase).json()
+        assert (result['source'], result['parameter']) == ('keywords', '打开')
+    assert not client.get('/api/devices').json()['commands']

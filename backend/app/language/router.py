@@ -12,7 +12,8 @@ from pydantic import Field, ValidationError
 from ..control import service
 from ..data.db import Error, now, require
 from ..policy.layout import Id, Model
-from .intents import LABELS, Instruction, Intent, candidates, catalog, keyword_intent, normalize, validate
+from .intents import (LABELS, Instruction, Intent, candidates, catalog, is_query, keyword_intent,
+                      matches_request, normalize, validate)
 from .provider import model_intent
 
 
@@ -70,6 +71,7 @@ async def preview_command(body: Instruction, request: Request):
             '请使用单一、肯定的控制指令')
     require(len(re.findall(r'打开|开启|关掉|关闭|开机|关机|调到|设为|调成|拉开|拉上', text)) <= 1,
             '每次只能执行一个动作')
+    require(not is_query(text), '查询设备状态请使用设备面板')
     rooms, devices, rules = catalog()
     pool = candidates(text, rooms, devices)
     if body.selection is not None:
@@ -92,6 +94,8 @@ async def preview_command(body: Instruction, request: Request):
             intent = None
     if local and intent and (local != intent or type(local.parameter) is not type(intent.parameter)):
         intent = None
+    if intent and not local:
+        require(matches_request(text, pool[0], intent), '解析结果与指令不一致，请明确操作和目标值')
     source = 'model' if intent else 'keywords'
     intent = intent or local
     require(intent, '未识别到明确动作，请写明设备和目标值，例如“把客厅空调调到26度”')

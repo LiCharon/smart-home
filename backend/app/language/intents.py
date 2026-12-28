@@ -137,14 +137,63 @@ def validate(intent, devices, rules):
     return device
 
 
+def is_query(text):
+    if re.search(r'亮着|开着|关着|开了没|关了没|有没有|几度|请问|查一下', text):
+        return True
+    return bool(re.search(r'[吗呢?][。!?]*$', text) and
+                not re.search(r'能不能|能否|能帮|能把|可以|可否|请帮|麻烦|好吗|行吗', text))
+
+
+def matches_request(text, device, intent):
+    """Check explicit constraints even when the complete offline grammar didn't match."""
+    text = text.replace(normalize(device.name), '').replace(normalize(device.room), '')
+    action, value = intent.action, intent.parameter
+    directions = re.findall(r'打开|开启|开机|关掉|关闭|关机|拉开|拉上|开(?!度)|关', text)
+    if len(directions) > 1:
+        return False
+    if directions:
+        opening = directions[0] in ('打开', '开启', '开机', '拉开', '开')
+        if device.kind != 'curtain':
+            return action == 'power' and value is opening and not re.search(r'\d|百分之|亮度|色温|温度', text)
+        if not re.search(r'\d|百分之|一半', text):
+            return value == (100 if opening else 0)
+
+    for label, expected in (('亮度', 'brightness'), ('色温', 'colorTemp'), ('温度', 'temperature'),
+                            ('风速', 'fan'), ('模式', 'mode'), ('开度', 'opening')):
+        if label in text and action != expected:
+            return False
+    if '%' in text or '百分之' in text:
+        if action != ('opening' if device.kind == 'curtain' else 'brightness'):
+            return False
+    if '一半' in text:
+        return value == 50 and action in ('opening', 'brightness')
+    numbers = re.findall(r'[+-]?\d+(?:\.\d+)?', text)
+    if numbers:
+        return numbers == [str(value)]
+    spoken_numbers = re.findall(r'[零一二三四五六七八九十百千点两]+(?=度|摄氏度)|百分之[零一二三四五六七八九十百千点两]+', text)
+    if spoken_numbers:
+        if type(value) is not int or not 0 <= value <= 100:
+            return False
+        digits = '零一二三四五六七八九'
+        tens, ones = divmod(value, 10)
+        spoken = '一百' if value == 100 else (
+            (digits[tens] if tens > 1 else '') + ('十' if tens else '') +
+            (digits[ones] if ones or not tens else ''))
+        return spoken_numbers == [('百分之' if '百分之' in text else '') + spoken]
+    return True
+
+
 def keyword_intent(text, pool):
     require(len(pool) == 1, '请补充房间和设备名称，每次只控制一台设备')
     device = pool[0]
-    labels = {normalize(device.name), normalize(device.room), *ALIASES[device.kind]}
+    room = normalize(device.room)
+    aliases = ALIASES[device.kind]
+    # Match 客厅灯光 before 客厅灯 so the final 光 isn't left in the action.
+    labels = {normalize(device.name), room, *aliases, *(room + alias for alias in aliases)}
     for label in sorted(labels, key=len, reverse=True):
         text = text.replace(label, '')
     text = text.replace('的', '').strip('，,')
-    text = re.sub(r'^(?:请|帮我|麻烦|把|将|能不能|能否|能|可以)+', '', text)
+    text = re.sub(r'^(?:请|帮我|帮忙|麻烦|把|将|能不能|能否|能|可以)+', '', text)
     text = re.sub(r'[哈吧呀吗。.!！?？]+$', '', text).strip('，,')
     action, value = keyword_action(text, device.kind)
     return Intent(room=device.room, device=device.id, action=action, parameter=value)
