@@ -1,7 +1,5 @@
 # 智能家居系统
 
-**[语句控制快速上手与 DeepSeek API 配置](#语句控制与-deepseek-api-配置)** · 无密钥也能试用。[PR #7](https://github.com/LiCharon/smart-home/pull/7) 合并前，请打开 [E3 分支](https://github.com/LiCharon/smart-home/tree/codex/e3-deepseek)，选择 **Code → Download ZIP** 并解压。
-
 **第一次接手**　[智能家居系统项目导读](docs/public/了解智能家居系统.md) 介绍技术选型、五层架构、代码入口和规则取舍。协作开发请先同步 [main 分支](https://github.com/LiCharon/smart-home/tree/main)，再按下方 Windows 步骤启动。全屋有人判断和高湿除湿的验证步骤见[用户手册](docs/public/用户手册.md)。
 
 **[下载 main 最新源码](https://github.com/LiCharon/smart-home/archive/refs/heads/main.zip)** · 默认演示为 45 件物品、17 台设备，含可编辑的“洗浴模式”。
@@ -32,6 +30,8 @@ $env:HOME_PORT = '8766'
 已有 E1 布局时，可在旧服务关闭后把 SQLite 文件复制到新项目，或用 `HOME_DB` 指向已有文件的副本。启动会保留布局与历史并清除共享口令会话。管理员在“成员管理”维护独立账号，在“家庭配置”编辑模板名称、默认尺寸和已有场景参数。
 
 ## 语句控制与 DeepSeek API 配置
+
+**试用 E3 分支**　[PR #7](https://github.com/LiCharon/smart-home/pull/7) 合并前，请打开 [E3 分支](https://github.com/LiCharon/smart-home/tree/codex/e3-deepseek)，选择 **Code → Download ZIP** 并解压。
 
 管理员和普通成员可以用一句话控制一台已绑定的设备。访客仍使用原有的授权面板。门锁和总闸请在“门锁与总闸”中单独验证。
 
