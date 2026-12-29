@@ -10,6 +10,8 @@ from browser import server, sign_in, expect, sync_playwright, root
 def check():
     for key in ('HOME_LLM_URL', 'HOME_LLM_API_KEY', 'DEEPSEEK_API_KEY'):
         os.environ.pop(key, None)
+    # Keep this test offline even when launch.py reads a developer's .env.
+    os.environ['HOME_LLM_URL'] = 'http://localhost'
     with tempfile.TemporaryDirectory() as folder, server(folder) as (url, password), sync_playwright() as pw:
         accounts = json.loads((Path(folder) / 'test.initial-accounts.json').read_text(encoding='utf8'))
         browser = pw.chromium.launch(channel='msedge')
@@ -31,6 +33,13 @@ def check():
         dialog = page.get_by_role('dialog')
         expect(dialog).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        samples = dialog.locator('.language-samples button')
+        expect(samples).to_have_count(4)
+        for sample in samples.all():
+            sample.click()
+            button('解析指令').click()
+            expect(button('确认执行')).to_be_visible()
+            button('取消').click()
         parse('把客厅空调调到26度')
         expect(dialog).to_contain_text('26 °C')
         expect(dialog).to_contain_text('本地关键词解析')

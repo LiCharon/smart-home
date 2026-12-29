@@ -86,3 +86,7 @@
 .deviceTabs button span{font-size:12px;opacity:.8}
 .deviceTabs button[aria-pressed=true]{background:#176ddb;color:white}
 .dashboard .awayMark{display:inline-block;background:#fff0cc;color:#805413;border-radius:9px;padding:5px 8px;font-size:13px}
+
+.dashboard .homeDoor{margin-left:12px;vertical-align:middle}
+.spaceView .canvas .doorPin{transform:translate(-50%,14px);pointer-events:none}
+.spaceView .pin:is(.active,:hover,:focus-visible){z-index:3}
